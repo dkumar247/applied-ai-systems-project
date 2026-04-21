@@ -25,3 +25,7 @@ venv/
 *.egg-info/
 dist/
 build/
+
+# Internal tracking
+PROGRESS.md
+about
