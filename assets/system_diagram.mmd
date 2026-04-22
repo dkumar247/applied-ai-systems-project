@@ -1,0 +1,53 @@
+flowchart TD
+    %% ── User-facing ──────────────────────────────────────────────
+    UI(["🎵 User Input\nCLI or Streamlit\nMood / preference query"])
+
+    OUT(["📋 Output\nAI recommendation\n+ retrieval details"])
+
+    HUMAN(["👤 Human Evaluation\nUser judges\nrecommendation quality"])
+
+    %% ── Data source ──────────────────────────────────────────────
+    CSV[("🗃️ songs.csv\n18 songs · 13 attributes\ngenre, mood, energy …")]
+
+    %% ── Data processing ──────────────────────────────────────────
+    PARSER["🔍 Query Parser\nrag_engine.py\nExtracts genre · mood\nenergy · decade · tags"]
+
+    RETRIEVER["📊 Song Retriever\nrag_engine.py\nScores all 18 songs\nvia recommender.py logic\nReturns top 5"]
+
+    FORMATTER["📝 Context Formatter\nrag_engine.py\nFormats retrieved songs\ninto LLM-ready text"]
+
+    %% ── AI components ────────────────────────────────────────────
+    AI["🤖 AI Generator\nai_generator.py\nGemini 2.0 Flash\nGenerates personalized\nrecommendations"]
+
+    GUARD["🛡️ Guardrails\nai_generator.py\nValidates response only\nmentions real catalog songs"]
+
+    %% ── Fallback ─────────────────────────────────────────────────
+    FALLBACK["⚠️ Fallback\nRanked song list\n(no AI)"]
+
+    %% ── Main data flow ───────────────────────────────────────────
+    UI        --> PARSER
+    PARSER    --> RETRIEVER
+    CSV       --> RETRIEVER
+    RETRIEVER --> FORMATTER
+    FORMATTER --> AI
+    UI        --> AI
+    AI        --> GUARD
+    GUARD     --> OUT
+    OUT       --> HUMAN
+
+    %% ── Fallback path (dashed) ───────────────────────────────────
+    AI        -.->|API failure| FALLBACK
+    FALLBACK  -.-> OUT
+
+    %% ── Styles ───────────────────────────────────────────────────
+    classDef userFacing  fill:#4A90D9,stroke:#2C6FAC,color:#fff,rx:12
+    classDef dataProc    fill:#5BA85A,stroke:#3D7A3C,color:#fff
+    classDef aiComp      fill:#9B59B6,stroke:#7D3C98,color:#fff
+    classDef dataSource  fill:#E8A838,stroke:#C47D10,color:#fff
+    classDef fallback    fill:#E74C3C,stroke:#B03A2E,color:#fff,stroke-dasharray:5 5
+
+    class UI,OUT,HUMAN userFacing
+    class PARSER,RETRIEVER,FORMATTER dataProc
+    class AI,GUARD aiComp
+    class CSV dataSource
+    class FALLBACK fallback
