@@ -118,20 +118,44 @@ Inherited from VibeFinder 1.0: a genre match awards +2.0 points while a mood mat
 
 ## 6. Evaluation Results
 
-> This section will be completed in Step 4 (Reliability and Evaluation).
+### Test suite — 31 tests, 0 failures
 
-**Planned evaluation approach:**
-- Test all 3 CLI modes (`--classic`, `--demo`, interactive) and verify correct behavior
-- Confirm guardrail triggers with a forced hallucination test
-- Confirm fallback behavior with a missing or invalid API key
-- Run demo queries and document actual AI outputs with observed quality notes
-- Evaluate retrieval relevance: for each demo query, assess whether the top-5 retrieved songs are a reasonable match for the stated preference
+Three pytest test files exercise the full system without a Gemini API key:
 
-**Metrics to record:**
-- Retrieval time (ms)
-- Generation time (ms)
-- Whether validation warnings were triggered
-- Subjective recommendation quality (1–5 scale with notes)
+| Test file | Tests | What is verified |
+| --- | --- | --- |
+| `tests/test_rag_engine.py` | 13 | Retrieval results, ranking order (genre-matched songs score first), genre/mood relevance, edge cases (empty query, gibberish, `top_k` > catalog size), `format_context` output |
+| `tests/test_ai_generator.py` | 8 | EnvironmentError on missing API key, guardrail validation (passes for real titles, flags hallucinated titles, case-insensitive), fallback response with full and empty catalog |
+| `tests/test_rag_pipeline.py` | 8 | Pipeline initialization, all 4 documented output keys, query preservation, `top_k` parameter, timing metadata fields, mocked AI output passes through correctly |
+| `tests/test_recommender.py` | 2 | Original rule-based scorer (Modules 1–3, unchanged) |
+
+Run: `pytest` (no API key required)
+
+### Evaluation harness — 8/8 test cases passed
+
+`src/evaluation.py` tests the retrieval layer against 8 diverse queries. Each query is evaluated on four criteria: got results, genre relevance (expected genre in top-3), mood relevance (expected mood in top-3), and consistency (same results on repeat run).
+
+**Result: 8/8 test cases passed, 32/32 individual checks passed.**
+
+| Query | Top-3 genres | Top-3 moods |
+| --- | --- | --- |
+| "chill lofi music for studying" | lofi, lofi, lofi | chill, chill, focused |
+| "high energy rock music for working out" | rock, pop, electronic | intense, happy, energetic |
+| "nostalgic country music from the 2000s" | country, country, jazz | nostalgic, uplifting, relaxed |
+| "happy pop music for a summer party" | pop, pop, indie pop | happy, intense, happy |
+| "romantic r&b slow and warm music" | r&b, r&b, country | romantic, sad, uplifting |
+| "energetic electronic club music" | electronic, pop, pop | energetic, intense, happy |
+| "ambient chill music for meditation" | ambient, lofi, lofi | chill, chill, chill |
+| "blues groovy soulful laid-back music" | blues, r&b, r&b | groovy, sad, romantic |
+
+**Key observations:**
+- Genre-matched songs reliably appear in position 1 for all queries, confirming the +2.0 genre weight dominates scoring.
+- The catalog's single rock song ("Storm Runner") consistently appears as the top result for any rock/intense query.
+- Lofi queries saturate all three top-3 slots because the catalog has 3 lofi songs — a direct illustration of catalog imbalance.
+- For ambient and blues queries, the lone catalog song of that genre appears in position 1, with lofi/r&b songs filling the remaining slots by energy proximity.
+- Results are perfectly deterministic: every query returns identical results on repeat runs (no randomness in the retrieval formula).
+
+Run the harness: `python -m src.evaluation`
 
 ---
 

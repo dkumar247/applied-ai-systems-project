@@ -150,14 +150,74 @@ The catalog is intentionally small — it was built for the original classroom s
 
 ## Testing Summary
 
-> This section will be completed in Step 4 (Reliability and Evaluation).
+The project has three pytest test files and a standalone evaluation harness, all runnable without a Gemini API key.
 
-Planned coverage:
-- Unit tests for query parsing (does `_parse_query` extract genre/mood/energy correctly?)
-- Unit tests for song scoring (does `score_song` return expected values for known inputs?)
-- Integration test for the full pipeline (does `recommend()` return a well-formed result dict?)
-- Guardrail test (does `_validate_response` correctly flag a hallucinated title?)
-- Fallback test (does the system return a ranked list when the API key is missing?)
+### pytest results — 31 tests, 0 failures
+
+```
+platform darwin -- Python 3.14.2, pytest-9.0.3
+collected 31 items
+
+tests/test_ai_generator.py::test_missing_api_key_raises_environment_error PASSED
+tests/test_ai_generator.py::test_validate_response_passes_for_catalog_titles PASSED
+tests/test_ai_generator.py::test_validate_response_flags_hallucinated_title  PASSED
+tests/test_ai_generator.py::test_validate_response_flags_only_the_unknown_title PASSED
+tests/test_ai_generator.py::test_validate_response_case_insensitive          PASSED
+tests/test_ai_generator.py::test_fallback_response_contains_all_titles       PASSED
+tests/test_ai_generator.py::test_fallback_response_is_non_empty_string       PASSED
+tests/test_ai_generator.py::test_fallback_response_with_empty_catalog        PASSED
+tests/test_rag_engine.py::test_retrieve_returns_results                      PASSED
+tests/test_rag_engine.py::test_retrieve_respects_top_k_of_three              PASSED
+tests/test_rag_engine.py::test_retrieve_respects_top_k_of_one                PASSED
+tests/test_rag_engine.py::test_results_ranked_genre_matched_songs_first      PASSED
+tests/test_rag_engine.py::test_genre_query_surfaces_expected_genre           PASSED
+tests/test_rag_engine.py::test_mood_query_surfaces_expected_mood             PASSED
+tests/test_rag_engine.py::test_rock_query_returns_rock_as_top_result         PASSED
+tests/test_rag_engine.py::test_empty_query_does_not_crash                    PASSED
+tests/test_rag_engine.py::test_gibberish_query_does_not_crash                PASSED
+tests/test_rag_engine.py::test_top_k_larger_than_catalog_returns_full_catalog PASSED
+tests/test_rag_engine.py::test_format_context_returns_non_empty_string       PASSED
+tests/test_rag_engine.py::test_format_context_contains_all_song_titles       PASSED
+tests/test_rag_engine.py::test_format_context_empty_list_returns_message     PASSED
+tests/test_rag_pipeline.py::test_pipeline_initializes_without_error          PASSED
+tests/test_rag_pipeline.py::test_recommend_returns_all_required_keys         PASSED
+tests/test_rag_pipeline.py::test_recommend_preserves_original_query          PASSED
+tests/test_rag_pipeline.py::test_recommend_retrieves_correct_count_by_default PASSED
+tests/test_rag_pipeline.py::test_recommend_respects_top_k_parameter          PASSED
+tests/test_rag_pipeline.py::test_recommend_metadata_contains_timing_fields   PASSED
+tests/test_rag_pipeline.py::test_recommend_ai_recommendation_matches_mock_output PASSED
+tests/test_rag_pipeline.py::test_recommend_retrieved_songs_are_dicts_with_title PASSED
+tests/test_recommender.py::test_recommend_returns_songs_sorted_by_score      PASSED
+tests/test_recommender.py::test_explain_recommendation_returns_non_empty_string PASSED
+
+31 passed, 1 warning in 5.54s
+```
+
+### What each test file covers
+
+| File | Tests | What it verifies |
+| --- | --- | --- |
+| `tests/test_rag_engine.py` | 13 | Retrieval results, ranking order, genre/mood relevance, edge cases (empty query, gibberish, top_k > catalog), `format_context` output |
+| `tests/test_ai_generator.py` | 8 | Missing API key error, guardrail validation (passing and failing cases), case-insensitive title matching, fallback response with full/empty catalog |
+| `tests/test_rag_pipeline.py` | 8 | Pipeline initialization, all 4 required output keys, query preservation, `top_k` parameter, timing fields in metadata |
+| `tests/test_recommender.py` | 2 | Original rule-based scorer (carried over from Modules 1–3) |
+
+### Evaluation harness — 8/8 test cases passed
+
+`src/evaluation.py` runs 8 natural-language queries through the retrieval layer only (no API key needed) and checks four properties per query:
+
+| Query | Genre correct | Mood correct | Consistent |
+| --- | --- | --- | --- |
+| "chill lofi music for studying" | lofi ✓ | chill ✓ | ✓ |
+| "high energy rock music for working out" | rock ✓ | intense ✓ | ✓ |
+| "nostalgic country music from the 2000s" | country ✓ | nostalgic ✓ | ✓ |
+| "happy pop music for a summer party" | pop ✓ | happy ✓ | ✓ |
+| "romantic r&b slow and warm music" | r&b ✓ | romantic ✓ | ✓ |
+| "energetic electronic club music" | electronic ✓ | energetic ✓ | ✓ |
+| "ambient chill music for meditation" | ambient ✓ | chill ✓ | ✓ |
+| "blues groovy soulful laid-back music" | blues ✓ | groovy ✓ | ✓ |
+
+Run the harness yourself: `python -m src.evaluation`
 
 ---
 
@@ -188,9 +248,13 @@ applied-ai-systems-project/
 │   ├── ai_generator.py        # Gemini API integration, retries, guardrails, fallback
 │   ├── rag_pipeline.py        # Orchestrates retrieval + generation with timing
 │   ├── main.py                # CLI entry point (interactive / --demo / --classic)
-│   └── app.py                 # Streamlit web UI
+│   ├── app.py                 # Streamlit web UI
+│   └── evaluation.py          # Retrieval evaluation harness (no API key needed)
 ├── tests/
-│   └── test_recommender.py    # Unit tests
+│   ├── test_recommender.py    # Original rule-based scorer tests (Modules 1–3)
+│   ├── test_rag_engine.py     # Retrieval layer tests (13 tests)
+│   ├── test_ai_generator.py   # Generation layer tests, Gemini mocked (8 tests)
+│   └── test_rag_pipeline.py   # Pipeline orchestrator tests, Gemini mocked (8 tests)
 ├── .env.example               # API key template
 ├── model_card.md              # Bias analysis and limitations
 ├── pytest.ini                 # Test discovery config
