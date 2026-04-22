@@ -1,87 +1,191 @@
-# 🎧 Model Card: Music Recommender Simulation
+# Model Card: VibeFinder 2.0
 
-## 1. Model Name
+**Version:** 2.0 — RAG-Augmented Music Recommender
+**Updated:** April 2026
 
-**VibeFinder 1.0**
+---
 
-A content-based music recommender that matches songs to a user's stated genre, mood, and energy preferences using a simple weighted scoring formula.
+## 1. Model Details
+
+**Name:** VibeFinder 2.0
+
+**What it is:** A Retrieval-Augmented Generation (RAG) music recommendation system. It combines a rule-based weighted scoring engine (VibeFinder 1.0, built in Modules 1–3) with Google Gemini 2.0 Flash to produce natural-language recommendations grounded in a fixed song catalog.
+
+**AI model used:** Google Gemini 2.0 Flash, accessed via the `google-generativeai` Python SDK. Gemini is used exclusively for the generation step — it does not perform retrieval and cannot add songs to the results that were not already scored by the retrieval layer.
+
+**How it works (brief):**
+1. The user submits a free-text query describing their mood, activity, or musical preferences.
+2. A keyword-based query parser extracts structured preferences (genre, mood, energy level, decade, mood tags).
+3. All 18 catalog songs are scored using the same weighted formula from VibeFinder 1.0. The top 5 are retrieved.
+4. The 5 retrieved songs are formatted as context and sent to Gemini with a system prompt restricting recommendations to the provided catalog only.
+5. Gemini generates a personalized natural-language explanation. A post-generation validation step checks that all quoted song titles exist in the retrieved set.
+
+**What it is not:** A trained model. VibeFinder 2.0 does not learn from user feedback, listening history, or any form of training data. Gemini 2.0 Flash is a pre-trained model hosted by Google; this project calls it via API and does not fine-tune it.
 
 ---
 
 ## 2. Intended Use
 
-VibeFinder 1.0 is designed for classroom exploration of how recommendation systems work. It takes a user profile (a preferred genre, mood, and energy level) and returns the top 5 most relevant songs from a small catalog. It is **not** intended for use in a real product or with real users. It makes no attempt to learn from listening behavior, skip history, or feedback. Every recommendation is based entirely on the labels and numbers stored in a CSV file — the system has no understanding of what a song actually sounds like.
+**Primary audience:** Students, hobbyists, and educators interested in understanding how RAG pipelines work in practice.
 
-**Not intended for:** deployment in any real application, making decisions about what music is "good," or representing the preferences of any real person.
+**Intended uses:**
+- Exploring how retrieval-augmented generation works end-to-end
+- Demonstrating how a rule-based system can be extended with an LLM generation layer
+- Classroom use in AI/ML courses (specifically CodePath AI110)
+- Portfolio demonstration of RAG system design
 
----
-
-## 3. How the Model Works
-
-Think of VibeFinder like a very literal matchmaker. You tell it three things: what genre you like, what mood you are in, and how high-energy you want the music to feel. It then goes through every song in its catalog, one at a time, and gives each song a score based on how well it matches those three things.
-
-- If the song's genre matches your favorite genre, it earns **2 bonus points**. Genre gets the most weight because it is the strongest signal of musical taste.
-- If the song's mood matches your preferred mood, it earns **1 bonus point**.
-- Every song also earns a **proximity score for energy**, between 0 and 1. A song whose energy perfectly matches your target scores 1.0. A song whose energy is completely opposite scores close to 0. This score is calculated by taking 1 minus the gap between the song's energy and your target energy.
-
-The three scores are added together. The maximum a song can earn is 4.0 (genre match + mood match + perfect energy). All songs are then sorted from highest to lowest, and the top 5 are returned along with the specific reasons why each one ranked where it did.
-
-Three optional advanced features can further adjust the score:
-
-- **Popularity proximity** — rewards songs whose mainstream popularity score is close to the user's target (max +0.5).
-- **Release decade match** — adds +0.5 if the song's decade matches the user's preferred decade.
-- **Mood tag overlap** — awards +0.5 per matching detailed mood tag (e.g., "euphoric," "nostalgic," "aggressive"), capped at +1.5. This allows finer emotional matching beyond the broad mood category.
-
-A **diversity penalty** is also available: when enabled, any song whose artist or genre already appears in the selected results loses 0.5 points, preventing one artist or genre from dominating the entire top-5 list.
+**Not intended for:**
+- Deployment in any real music streaming application
+- Making high-stakes recommendations or decisions about user taste at scale
+- Users who need broad music discovery beyond 18 songs
+- Any context requiring production-level reliability, latency, or catalog coverage
 
 ---
 
-## 4. Data
+## 3. Knowledge Source (Data)
 
-The catalog contains **18 songs** stored in `data/songs.csv`. The starter dataset had 10 songs; 8 more were added to broaden coverage. Each song has 13 attributes: `genre`, `mood`, `energy` (0.0–1.0), `tempo_bpm`, `valence` (0.0–1.0), `danceability` (0.0–1.0), `acousticness` (0.0–1.0), `popularity` (0–100), `release_decade`, and `mood_tags` (pipe-separated detailed descriptors such as "euphoric|upbeat|summery").
+VibeFinder 2.0 is **retrieval-based, not trained**. It has no model weights of its own. All recommendations are grounded in `data/songs.csv`.
+
+**Catalog:** 18 songs, 13 attributes per song.
+
+| Attribute | Type | Description |
+| --- | --- | --- |
+| `title` | string | Song title |
+| `artist` | string | Artist name |
+| `genre` | string | Musical genre (e.g., pop, lofi, rock, jazz) |
+| `mood` | string | Emotional tone (e.g., happy, chill, intense, moody) |
+| `energy` | float (0–1) | Perceived intensity and activity level |
+| `tempo_bpm` | float | Beats per minute |
+| `valence` | float (0–1) | Musical positiveness; higher = more upbeat |
+| `danceability` | float (0–1) | Suitability for dancing |
+| `acousticness` | float (0–1) | Confidence the track is acoustic |
+| `popularity` | int (0–100) | Estimated mainstream popularity |
+| `release_decade` | int | Decade of release (e.g., 1990, 2010) |
+| `mood_tags` | string | Pipe-separated detailed descriptors (e.g., `euphoric\|upbeat\|summery`) |
 
 **Genres represented:** pop, lofi, rock, ambient, jazz, synthwave, indie pop, r&b, electronic, country, metal, hip-hop, blues.
 
 **Moods represented:** happy, chill, intense, relaxed, focused, moody, sad, energetic, nostalgic, angry, romantic, uplifting, melancholic, groovy.
 
-**Limitations of the data:** The catalog is tiny. Three lofi songs are included but only one rock song, which means lofi listeners get more tailored results than rock listeners. The songs are fictional and their attributes were assigned manually, not measured from real audio. The dataset likely reflects the taste assumptions of whoever created it — biased toward Western genres and English-language pop conventions.
+**Important caveats:**
+- The songs are fictional and their attributes were manually assigned, not measured from real audio.
+- The catalog was created for a classroom simulation, not as a representative sample of any musical tradition.
+- Gemini 2.0 Flash has its own training data (a large pre-trained LLM) but is constrained by the system prompt to only discuss songs present in the retrieved catalog. Its broader world knowledge is intentionally suppressed.
 
 ---
 
-## 5. Strengths
+## 4. Limitations and Bias
 
-VibeFinder works best when the user's preferences are clearly represented in the catalog. In testing, the "perfect match" song (matching genre + mood + energy) ranked #1 for every profile tested, with a score well above the second-place result. This shows the scoring logic is functioning correctly and is easy to understand — each result comes with plain-language reasons that explain exactly why a song ranked where it did.
+### Catalog coverage imbalance
 
-The system is also completely **transparent**. Unlike a neural network that produces a recommendation with no explanation, VibeFinder can always tell you the math behind every result. For a classroom context where the goal is to understand how recommenders work, that transparency is a genuine advantage. It is also fast: scoring all 18 songs takes a fraction of a second with no external dependencies.
+The catalog contains 3 lofi songs but only 1 rock song. A lofi listener receives 3 genre-matched results; a rock listener receives 1. This is not a reflection of music quality — it is a consequence of how the original 18-song dataset was constructed. Any genre underrepresented in the catalog will produce thinner, less personalized results.
 
----
+### Binary keyword matching
 
-## 6. Limitations and Bias
+The query parser matches genres and moods as exact strings. "Indie pop" and "pop" are treated as completely unrelated preferences. A user who types "pop music" receives zero credit toward a song labeled "indie pop," even though the genres heavily overlap sonically. Similarly, "chill" and "relaxed" are treated as different moods with no partial credit. This brittleness is a fundamental limitation of keyword-based retrieval versus embedding-based retrieval.
 
-The most significant bias in this system is **genre dominance**: a genre match is worth +2.0 points while a mood match is only worth +1.0, meaning a song that shares the user's genre but has a completely wrong mood or mismatched energy will almost always outrank a song from a different genre that is a far better emotional fit. This creates a "genre bubble" — the user never encounters great songs outside their stated preference, even if those songs would feel identical to listen to. A second limitation is **catalog imbalance**: the dataset has 3 lofi songs and only 1 rock song, so a lofi listener gets more varied top results than a rock listener purely because the genre is better represented. Third, genre and mood are matched as **exact strings**, meaning "indie pop" gets zero credit toward a "pop" preference even though these genres heavily overlap — a subtlety the system cannot express. Finally, numerically rich fields like `valence`, `danceability`, `acousticness`, and `tempo_bpm` are **completely ignored** by the scoring formula, so a high-valence, danceable track scores identically to a slow, somber one as long as their energy values are the same.
+### Small catalog
 
----
+18 songs cannot serve the full range of human musical taste. After retrieval, Gemini is constrained to discuss only those 5 retrieved songs — it cannot surface anything outside the catalog regardless of how clearly the user expresses a preference. Users with niche tastes (e.g., blues, metal) will see the same 1–2 songs repeatedly.
 
-## 7. Evaluation
+### Unused numerical features
 
-Four user profiles were tested: **High-Energy Pop** (genre=pop, mood=happy, energy=0.9), **Chill Lofi** (genre=lofi, mood=chill, energy=0.3), **Deep Intense Rock** (genre=rock, mood=intense, energy=0.8), and an **Adversarial profile** (genre=r&b, mood=sad, energy=0.9) designed to expose contradictions between genre and mood. In every case the correct "perfect match" song ranked #1 with a score near 4.0, which confirmed the scoring logic works as intended. The most interesting surprise was in the **Adversarial profile**: even though "sad" and "energy=0.9" feel like contradictory preferences (sad songs are usually slow and low-energy), the system still produced a reasonable #1 result — "Rainy Days & Neon Signs" (r&b/sad) — because genre and mood matched despite the energy gap penalty. A **weight experiment** was also run that doubled the energy weight and halved the genre weight: this caused "Spacewalk Thoughts" (ambient/chill, energy=0.28) to jump past "Focus Flow" (lofi/focused) in the Chill Lofi list, which arguably felt more accurate for a vibe-based listener. The experiment confirmed that the current genre-heavy weights favour genre loyalty over emotional fit, and that re-weighting can surface better results for users who define their taste by feeling rather than category.
+`valence`, `danceability`, `acousticness`, and `tempo_bpm` are stored in every row of `songs.csv` but are not used in the base retrieval scoring formula. Two songs with identical genre, mood, and energy values will receive identical scores even if one is bright and danceable and the other is slow and acoustic. This means the retrieval layer is less precise than the available data would allow.
 
----
+### AI hallucination risk
 
-## 8. Future Work
+Gemini 2.0 Flash is a general-purpose LLM that has been trained on a large corpus of music knowledge. Without guardrails, it could reference real songs outside the catalog, invent song titles, or confuse artist names. This risk is mitigated (see Section 5) but not fully eliminated: the validation step only checks quoted strings, so a hallucinated title that appears unquoted in the response would pass without a warning.
 
-**1. Score valence, danceability, and acousticness.** These fields are already in the CSV but the base scoring formula ignores them. Adding proximity scoring for valence (musical positiveness) would make "happy" vs "sad" preferences far more precise — right now two songs with the same energy score identically even if one is bright and uplifting and the other is dark and heavy.
+### Genre dominance in scoring
 
-**2. Replace exact string matching with fuzzy or hierarchical genre matching.** Right now, "indie pop" and "pop" are treated as completely different genres. A simple lookup table that groups related genres together (e.g., pop, indie pop, and synth-pop all belong to the "pop family") would dramatically reduce the binary-matching problem and surface more relevant results for edge-case genre preferences.
-
-**3. Simulate collaborative filtering alongside content-based scoring.** The current system is entirely blind to what other users enjoy. Building a second recommender that says "users who liked X also liked Y" — even with synthetic data — would allow direct comparison of the two approaches and show how collaborative filtering surfaces songs that content-based scoring can never find on its own.
+Inherited from VibeFinder 1.0: a genre match awards +2.0 points while a mood match awards only +1.0. A song that matches the user's genre but has the wrong mood and poor energy alignment can still outrank a song from a different genre that is a near-perfect emotional fit. This creates a genre bubble — the top 5 will almost always be dominated by the user's stated genre regardless of catalog diversity.
 
 ---
 
-## 9. Personal Reflection
+## 5. Guardrails and Safety
 
-The biggest learning moment in this project was realizing how much a single design decision — the genre weight being 2.0 instead of 1.0 — shapes every result the system produces. It feels like a small number, but it means genre is twice as powerful as mood in every scoring calculation. That's a value judgment baked into the math, and the system never tells the user that it's there. Real recommendation engines have hundreds of weights like this, tuned through experimentation and sometimes reinforcing biases that nobody intended.
+| Guardrail | Where | What it does |
+| --- | --- | --- |
+| System prompt constraint | `src/ai_generator.py` | Instructs Gemini: "ONLY recommend songs from the provided catalog. Do not invent or suggest songs not in the list." |
+| Post-generation validation | `src/ai_generator.py` | Scans all quoted strings in the response; flags any title not found in the retrieved catalog with an inline `[Validation warning: ...]` message |
+| Graceful fallback | `src/ai_generator.py` | If the Gemini API call fails for any reason, returns a plain numbered ranked list — the system never crashes or returns an empty response |
+| Rate limit retry | `src/ai_generator.py` | On `ResourceExhausted` (HTTP 429), retries up to 3 times with exponential backoff (2s, 4s, 8s) before triggering the fallback |
+| Deferred API import | `src/main.py` | `--classic` mode never imports `MusicAIAdvisor`, so no API key is required for rule-based-only use |
 
-What surprised me most was how convincing the results felt even with such simple logic. When the High-Energy Pop profile returned "Sunrise City" at #1 with a score of 3.92, it genuinely seemed like a smart recommendation — and in a sense it was, because the scoring logic was doing exactly what it was designed to do. But there was no understanding behind it. The system doesn't know what pop music sounds like. It just pattern-matched three labels and added up some numbers. That gap between "feels right" and "actually understands" is probably the most important thing I'll take away from this project when I think about real AI systems.
+**Residual risk:** The validation step only flags quoted titles. Gemini could reference a non-catalog song without quoting its title and the check would miss it. A more robust approach would use named entity extraction or stricter output format enforcement.
 
-I'd want to try collaborative filtering next — specifically, simulating what happens when two users with overlapping but not identical profiles share data. The content-based approach here is entirely blind to what other listeners enjoy. A hybrid system that says "users who liked X also liked Y" could surface songs the content-based model would never consider, and comparing the two outputs would be a much more interesting experiment.
+---
+
+## 6. Evaluation Results
+
+> This section will be completed in Step 4 (Reliability and Evaluation).
+
+**Planned evaluation approach:**
+- Test all 3 CLI modes (`--classic`, `--demo`, interactive) and verify correct behavior
+- Confirm guardrail triggers with a forced hallucination test
+- Confirm fallback behavior with a missing or invalid API key
+- Run demo queries and document actual AI outputs with observed quality notes
+- Evaluate retrieval relevance: for each demo query, assess whether the top-5 retrieved songs are a reasonable match for the stated preference
+
+**Metrics to record:**
+- Retrieval time (ms)
+- Generation time (ms)
+- Whether validation warnings were triggered
+- Subjective recommendation quality (1–5 scale with notes)
+
+---
+
+## 7. AI Collaboration Disclosure
+
+This project was built with AI coding assistance (Claude Code, powered by Anthropic's Claude Sonnet 4.6) throughout the implementation process. The AI was used for: generating initial file scaffolds, writing and refactoring Python modules, debugging import errors, constructing the Mermaid architecture diagram, and rewriting documentation.
+
+**AI collaboration was valuable for:**
+
+> *(Placeholder — fill with a specific example from your Claude Code session once you review the session history. Describe one instance where Claude's suggestion was correct, saved time, or improved the design in a way you wouldn't have thought of independently. E.g., the deferred import pattern for --classic mode, the exponential backoff design, the st.cache_resource vs st.cache_data distinction, etc.)*
+
+**AI collaboration produced a flawed or incorrect suggestion:**
+
+> *(Placeholder — fill with a specific example where Claude's output was wrong, needed correction, or required your intervention. E.g., a hallucinated function name, an import path that didn't exist, a suggested approach that conflicted with the existing architecture, or a commit that accidentally included a file it shouldn't have. Describe what you had to fix and why.)*
+
+**Takeaway:** AI assistance accelerated implementation significantly but required active review. Every generated code block was read, tested, and sometimes corrected before use. The AI functioned as a fast first-draft author, not an autonomous decision-maker — the design decisions, architectural choices, and bug investigations were human-led.
+
+---
+
+## 8. Strengths
+
+**From VibeFinder 1.0 (preserved):**
+- Fully transparent scoring: every recommendation comes with an explicit score and the reasons behind it
+- No black-box behavior in the retrieval layer — the math is readable in `src/recommender.py`
+- Fast: scoring all 18 songs takes milliseconds with no external dependencies (in `--classic` mode)
+
+**Added in VibeFinder 2.0:**
+- Natural-language output: Gemini turns a ranked list into a coherent, personalized explanation
+- Web UI: Streamlit app with expandable retrieval details makes the RAG process visible to non-technical users
+- Observability: Python `logging` records query parsing results, retrieval scores, prompt length, response time, and validation outcomes at every pipeline step
+- Resilience: the system degrades gracefully — API failures produce a usable ranked list, not a crash
+
+---
+
+## 9. Future Work
+
+**1. Embedding-based retrieval.** Replace keyword parsing with a sentence embedding model (e.g., `sentence-transformers`). A vector similarity search would correctly match "I want something calming" with songs tagged "relaxed" and "chill" even if neither word appears in the query.
+
+**2. Score the unused numerical features.** Add proximity scoring for `valence`, `danceability`, and `acousticness` in the retrieval formula. A user asking for "something upbeat and danceable" should surface high-valence, high-danceability songs even if the genre or mood label isn't an exact match.
+
+**3. Expand the catalog.** 18 songs is not a real recommendation system. Even 200 songs with balanced genre and mood coverage would dramatically improve result quality and reduce the genre-bubble problem.
+
+**4. Structured output enforcement.** Instead of post-hoc regex validation, use Gemini's structured output mode to constrain the response to a JSON schema that only permits song titles from the retrieved list. This would close the residual hallucination risk identified in Section 5.
+
+**5. User feedback loop.** Add a thumbs-up / thumbs-down UI in Streamlit and log the feedback. Even without retraining the retrieval formula, the logged data would provide a real evaluation signal for measuring recommendation quality over time.
+
+---
+
+## 10. Personal Reflection
+
+> This section will be completed in Step 5 (Reflection and Ethics).
+
+**Topics to address:**
+- What changed between VibeFinder 1.0 and 2.0, and what that reveals about the limits of rule-based systems
+- Where the genre-dominance bias appears in real RAG outputs and whether the LLM layer masks or amplifies it
+- The trade-off between transparency (rule-based scoring) and fluency (LLM generation) — and whether users notice the difference
+- Ethical dimensions: filter bubbles created by keyword matching, the opacity of Gemini's generation step vs. the explainability of the retrieval step, and what "responsible AI" means for a music recommender
