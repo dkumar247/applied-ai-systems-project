@@ -2,6 +2,6 @@ pandas
 pytest
 streamlit
 tabulate
-anthropic
+google-generativeai
 python-dotenv
 numpy

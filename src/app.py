@@ -41,7 +41,7 @@ def load_pipeline():
 # ── API key check ─────────────────────────────────────────────────────────────
 
 def api_key_missing() -> bool:
-    return not os.getenv("ANTHROPIC_API_KEY")
+    return not os.getenv("GEMINI_API_KEY")
 
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
@@ -59,16 +59,16 @@ with st.sidebar:
 st.title("AI Music Recommender")
 st.write(
     "Describe your mood, energy level, or what you're doing — "
-    "the system retrieves matching songs and asks Claude to explain why they fit."
+    "the system retrieves matching songs and asks Gemini to explain why they fit."
 )
 
 # API key warning (non-crashing)
 if api_key_missing():
     st.warning(
-        "**ANTHROPIC_API_KEY is not set.**\n\n"
+        "**GEMINI_API_KEY is not set.**\n\n"
         "To use this app:\n"
         "1. Copy `.env.example` to `.env`\n"
-        "2. Add your Anthropic API key: `ANTHROPIC_API_KEY=sk-ant-...`\n"
+        "2. Add your Gemini API key: `GEMINI_API_KEY=AIza...`\n"
         "3. Restart the app with `streamlit run src/app.py`",
         icon="⚠️",
     )

@@ -3,12 +3,13 @@ import os
 import re
 import time
 
-import anthropic
+import google.generativeai as genai
+from google.api_core.exceptions import ResourceExhausted
 from dotenv import load_dotenv
 
 logger = logging.getLogger(__name__)
 
-_MODEL = "claude-sonnet-4-20250514"
+_MODEL = "gemini-2.0-flash"
 _MAX_RETRIES = 3
 _RETRY_BASE_SECONDS = 2  # wait = 2 ** attempt
 
@@ -16,20 +17,27 @@ _RETRY_BASE_SECONDS = 2  # wait = 2 ** attempt
 class MusicAIAdvisor:
     """Generation layer for the RAG pipeline.
 
-    Calls Claude to produce natural-language music recommendations grounded
+    Calls Gemini to produce natural-language music recommendations grounded
     in the song context retrieved by SongRetriever.
     """
 
     def __init__(self) -> None:
         load_dotenv()
-        api_key = os.getenv("ANTHROPIC_API_KEY")
+        api_key = os.getenv("GEMINI_API_KEY")
         if not api_key:
             raise EnvironmentError(
-                "ANTHROPIC_API_KEY is not set. "
+                "GEMINI_API_KEY is not set. "
                 "Copy .env.example to .env and add your key."
             )
-        # max_retries=0 so our explicit retry loop stays in control
-        self._client = anthropic.Anthropic(api_key=api_key, max_retries=0)
+        genai.configure(api_key=api_key)
+        self._model = genai.GenerativeModel(
+            model_name=_MODEL,
+            system_instruction=(
+                "You are a music recommendation expert. "
+                "ONLY recommend songs from the provided catalog below. "
+                "Do not invent or suggest songs not in the list."
+            ),
+        )
         logger.info("MusicAIAdvisor initialized with model '%s'", _MODEL)
 
     # ── Public API ─────────────────────────────────────────────────────────────
@@ -39,13 +47,8 @@ class MusicAIAdvisor:
     ) -> str:
         """Return a natural-language recommendation grounded in retrieved_songs.
 
-        Falls back to a plain formatted list if the Claude API call fails.
+        Falls back to a plain formatted list if the Gemini API call fails.
         """
-        system_prompt = (
-            "You are a music recommendation expert. "
-            "ONLY recommend songs from the provided catalog below. "
-            "Do not invent or suggest songs not in the list."
-        )
         user_message = (
             f"Song catalog:\n{self._format_catalog(retrieved_songs)}\n\n"
             f"User request: {user_query}\n\n"
@@ -53,39 +56,34 @@ class MusicAIAdvisor:
             "For each song, briefly explain why it fits."
         )
 
-        prompt_length = len(system_prompt) + len(user_message)
+        prompt_length = len(user_message)
         logger.info("Prompt length: %d characters", prompt_length)
 
         start = time.time()
         try:
-            response_text = self._call_with_retry(system_prompt, user_message)
-        except anthropic.APIError as exc:
+            response_text = self._call_with_retry(user_message)
+        except Exception as exc:
             elapsed = time.time() - start
             logger.error(
-                "Claude API failed after %.2fs: %s — using fallback", elapsed, exc
+                "Gemini API failed after %.2fs: %s — using fallback", elapsed, exc
             )
             return self._fallback_response(retrieved_songs)
 
         elapsed = time.time() - start
-        logger.info("Claude responded in %.2fs", elapsed)
+        logger.info("Gemini responded in %.2fs", elapsed)
 
         return self._validate_response(response_text, retrieved_songs)
 
     # ── Internal helpers ───────────────────────────────────────────────────────
 
-    def _call_with_retry(self, system_prompt: str, user_message: str) -> str:
-        """Call Claude with exponential backoff on rate-limit errors."""
-        last_exc: anthropic.RateLimitError | None = None
+    def _call_with_retry(self, user_message: str) -> str:
+        """Call Gemini with exponential backoff on rate-limit errors."""
+        last_exc: Exception | None = None
         for attempt in range(1, _MAX_RETRIES + 1):
             try:
-                message = self._client.messages.create(
-                    model=_MODEL,
-                    max_tokens=1024,
-                    system=system_prompt,
-                    messages=[{"role": "user", "content": user_message}],
-                )
-                return message.content[0].text
-            except anthropic.RateLimitError as exc:
+                response = self._model.generate_content(user_message)
+                return response.text
+            except ResourceExhausted as exc:
                 last_exc = exc
                 wait = _RETRY_BASE_SECONDS ** attempt
                 logger.warning(
@@ -94,7 +92,7 @@ class MusicAIAdvisor:
                 )
                 if attempt < _MAX_RETRIES:
                     time.sleep(wait)
-            # All other APIError subclasses propagate immediately (no retry)
+            # All other exceptions propagate immediately (no retry)
         raise last_exc  # type: ignore[misc]
 
     def _validate_response(self, response: str, retrieved_songs: list[dict]) -> str:
@@ -136,7 +134,7 @@ class MusicAIAdvisor:
         return "\n".join(lines)
 
     def _fallback_response(self, songs: list[dict]) -> str:
-        """Plain-text fallback used when the Claude API is unavailable."""
+        """Plain-text fallback used when the Gemini API is unavailable."""
         if not songs:
             return "No recommendations available (AI generation unavailable)."
         lines = ["Top matching songs (AI generation unavailable):\n"]
