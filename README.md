@@ -1,149 +1,218 @@
-# 🎵 Music Recommender Simulation
+# AI Music Recommender — RAG-Powered Upgrade
+
+**Course:** AI110 | Foundations of AI Engineering — CodePath, Spring 2026
+
+---
 
 ## Project Summary
 
-This version simulates a content-based music recommender. It reads a catalog of 18 songs from a CSV file, scores each one against a user's stated genre, mood, and energy preferences, and returns the top 5 matches ranked by relevance score. Every recommendation includes a plain-language explanation of why it was chosen. The project was built to explore how recommendation systems turn raw data into personalized suggestions — and where simple scoring logic can go wrong.
+This project extends the **Music Recommender Simulation** originally built in Modules 1–3 of AI110. The original version used a rule-based weighted scoring engine to match songs against user profiles. This upgraded version adds a full **Retrieval-Augmented Generation (RAG)** pipeline: natural-language queries are parsed into structured preferences, the best-matching songs are retrieved from a 18-song catalog, and Google Gemini 2.0 Flash generates a personalized explanation of why each recommendation fits.
+
+The result is a system that combines the transparency of content-based filtering with the fluency of a large language model — and includes a Streamlit web UI, CLI demo mode, and guardrails to prevent hallucinated song titles.
 
 ---
 
-## How The System Works
+## Architecture Overview
 
-Real-world recommendation systems like Spotify or YouTube use two main strategies to predict what you'll enjoy. **Collaborative filtering** looks at patterns across many users — if people with similar listening history to yours also loved a particular song, the system suggests it to you too. **Content-based filtering** ignores other users entirely and instead analyzes the properties of songs you've already liked (tempo, genre, mood) to find new tracks that share those same qualities. Most production systems blend both approaches, but collaborative filtering requires massive amounts of user behavior data that we don't have in a classroom simulation.
+The system follows a classic RAG pattern: retrieve first, then generate. User input flows through a keyword-based query parser, a weighted song retriever (reusing the original scoring logic), a context formatter, and finally Gemini — which is constrained by a system prompt to only recommend songs that were actually retrieved. A dashed fallback path returns a plain ranked list if the API is unavailable.
 
-Our version uses **pure content-based filtering**: it compares a user's stated taste preferences directly against each song's attributes to compute a relevance score, then ranks all songs from highest to lowest score and returns the top results. This approach is transparent and explainable — every recommendation comes with a reason tied to specific features — which makes it ideal for understanding the core mechanics of how recommenders work.
+![System Architecture](assets/system_diagram.png)
 
-**Features used by the `Song` object:**
+| Component | File | Role |
+| --- | --- | --- |
+| Query Parser | `src/rag_engine.py` | Extracts genre, mood, energy, decade, tags from free-text query |
+| Song Retriever | `src/rag_engine.py` | Scores all 18 songs using original recommender logic; returns top 5 |
+| Context Formatter | `src/rag_engine.py` | Formats retrieved songs into numbered LLM-ready text |
+| AI Generator | `src/ai_generator.py` | Calls Gemini 2.0 Flash; retries on rate limits; validates response |
+| RAG Pipeline | `src/rag_pipeline.py` | Orchestrates retrieval + generation; records timing metadata |
+| CLI | `src/main.py` | Interactive, `--demo`, and `--classic` (no API key needed) modes |
+| Web UI | `src/app.py` | Streamlit app with example queries, retrieval details, and catalog sidebar |
 
-| Feature | Type | Description |
-|---|---|---|
-| `genre` | string | Musical genre (e.g., pop, lofi, rock, jazz) |
-| `mood` | string | Emotional tone (e.g., happy, chill, intense, moody) |
-| `energy` | float (0.0–1.0) | Perceived intensity and activity level |
-| `tempo_bpm` | float | Beats per minute — pace of the track |
-| `valence` | float (0.0–1.0) | Musical positiveness; higher = more upbeat |
-| `danceability` | float (0.0–1.0) | How suitable the track is for dancing |
-| `acousticness` | float (0.0–1.0) | Confidence that the track is acoustic |
-| `popularity` | int (0–100) | Estimated mainstream popularity score |
-| `release_decade` | int | Decade of release (e.g., 2000, 2010, 2020) |
-| `mood_tags` | string | Pipe-separated detailed mood descriptors (e.g., `euphoric\|upbeat\|summery`) |
+---
 
-**Features used by the `UserProfile` object:**
+## Setup Instructions
 
-| Preference | Type | Description |
-|---|---|---|
-| `favorite_genre` | string | The genre the user most wants to hear |
-| `favorite_mood` | string | The mood that best matches the user's current vibe |
-| `target_energy` | float (0.0–1.0) | The energy level the user is looking for |
-| `likes_acoustic` | bool | Whether the user prefers acoustic over electronic sounds |
+### 1. Clone the repository
 
-The scoring logic awards points for exact matches on genre and mood, and calculates a proximity score for numerical features like energy — so a song doesn't need to be a perfect match to appear in results, just the closest available fit.
-
-### Algorithm Recipe
-
-Every song in the catalog is judged by the same three rules, and the results are added together into a single relevance score:
-
-| Rule | Points | Logic |
-|---|---|---|
-| Genre match | +2.0 | `song.genre == user.favorite_genre` |
-| Mood match | +1.0 | `song.mood == user.favorite_mood` |
-| Energy proximity | 0.0 – 1.0 | `1.0 - abs(song.energy - user.target_energy)` |
-
-**Why these weights?** Genre is the strongest signal of taste — a country fan and a metal fan rarely want the same song regardless of energy. Mood is secondary; two songs can share a genre but feel completely different emotionally. Energy is scored continuously so that songs close to the user's target are rewarded even if they don't hit it exactly.
-
-**Maximum possible score: 4.0** (genre match + mood match + perfect energy alignment)
-
-### Data Flow
-
-```mermaid
-flowchart TD
-    A([User Preferences\ngenre · mood · target_energy]) --> B[Load songs.csv\ninto list of dicts]
-    B --> C{For each song\nin catalog}
-    C --> D[Score: genre match?\n+2.0 pts]
-    C --> E[Score: mood match?\n+1.0 pt]
-    C --> F[Score: energy proximity\n1.0 − abs gap]
-    D --> G[Sum all points\n→ final score + reasons list]
-    E --> G
-    F --> G
-    G --> C
-    C --> H[Sort all scored songs\nhighest → lowest]
-    H --> I([Top K Recommendations\nwith scores and reasons])
+```bash
+git clone https://github.com/dkumar247/applied-ai-systems-project.git
+cd applied-ai-systems-project
 ```
 
-### Known Biases and Limitations
+### 2. Create and activate a virtual environment
 
-- **Genre dominance:** A genre match is worth twice as much as a mood match. Songs that share the user's genre will almost always outrank songs from other genres, even if those songs are a far better match in mood and energy. This can create a "genre bubble" where the user never sees great tracks outside their stated preference.
-- **Catalog imbalance:** If the dataset contains more songs of one genre than others, that genre will statistically appear in top results more often — not because those songs are better, but simply because there are more of them to match against.
-- **Binary matching:** Genre and mood are treated as exact string matches. A user who likes "indie pop" gets zero credit for a "pop" song and vice versa, even though those genres heavily overlap.
-- **Energy-only numerical scoring:** Tempo, valence, danceability, and acousticness are all ignored by the base recipe — a high-valence, highly danceable song gets the same energy-proximity score as a slow dirge, as long as both have the same energy value.
+```bash
+python -m venv .venv
+source .venv/bin/activate      # macOS / Linux
+.venv\Scripts\activate         # Windows
+```
 
----
-
-## Getting Started
-
-### Setup
-
-1. Create a virtual environment (optional but recommended):
-
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate      # Mac or Linux
-   .venv\Scripts\activate         # Windows
-
-2. Install dependencies
+### 3. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-3. Run the app:
+### 4. Configure your API key
 
+```bash
+cp .env.example .env
+```
+
+Open `.env` and replace the placeholder with your key:
+
+```
+GEMINI_API_KEY=your_actual_key_here
+```
+
+**Get a free Gemini API key:** [https://aistudio.google.com/apikey](https://aistudio.google.com/apikey)
+No billing required — the free tier is sufficient for this project.
+
+### 5. Run the app
+
+**Web UI (recommended):**
+```bash
+streamlit run src/app.py
+```
+
+**CLI — interactive mode:**
 ```bash
 python -m src.main
 ```
 
-### Running Tests
+**CLI — run 3 demo queries automatically:**
+```bash
+python -m src.main --demo
+```
 
-Run the starter tests with:
+**CLI — original rule-based recommender (no API key needed):**
+```bash
+python -m src.main --classic
+```
+
+### 6. Run tests
 
 ```bash
 pytest
 ```
 
-You can add more tests in `tests/test_recommender.py`.
+---
+
+## Sample Interactions
+
+> These will be filled with real outputs once tested against the live API. Placeholders are shown below.
 
 ---
 
-## Experiments You Tried
+**Query:** `"I'm feeling chill and want something acoustic for studying"`
 
-**Weight shift — doubled energy, halved genre:**
-Changed the genre match bonus from +2.0 to +1.0, and doubled the energy similarity score. The overall top-ranked song stayed the same for all four profiles, but the gap between #1 and the rest narrowed. The most notable change was in the Chill Lofi profile: "Spacewalk Thoughts" (ambient/chill, energy=0.28) jumped past "Focus Flow" (lofi/focused) because its energy was nearly a perfect match for the target of 0.3. With standard weights, the lofi genre bonus kept Focus Flow ahead despite the worse energy fit. This confirmed that the default genre weight is acting as a gate — a song with the wrong label struggles to compete no matter how well it fits the vibe.
+**Retrieved Songs:** *(placeholder — top 5 songs scored for chill/acoustic/low-energy)*
 
-**Adversarial profile — sad mood + high energy:**
-Tested a profile with `genre=r&b, mood=sad, energy=0.9`. These preferences conflict: sad songs are almost always slow and low-energy. The system handled it by ranking "Rainy Days & Neon Signs" (r&b/sad, energy=0.48) at #1 because the genre and mood bonus outweighed the energy penalty. Slots 3–5 were filled by completely unrelated high-energy songs that scored on energy alone. The results split in two: half matched the emotional preference, half matched the intensity preference. Neither half felt complete.
-
-**Four diverse profiles tested overall:**
-High-Energy Pop, Chill Lofi, Deep Intense Rock, and the Adversarial profile above. In every case the "perfect match" song (matching all three criteria) ranked #1. The system behaved as expected for straightforward profiles, but showed clear limitations when catalog coverage was thin (only one rock song available) or preferences were contradictory.
+**AI Recommendation:** *(placeholder — Gemini explanation of why each retrieved song fits the study session vibe)*
 
 ---
 
-## Limitations and Risks
+**Query:** `"High energy workout music to get pumped up"`
 
-- **Tiny catalog.** 18 songs is not enough to serve diverse tastes. A rock fan gets one genre-matched result, then filler. A lofi fan gets three.
-- **Genre label as a hard gate.** "Indie pop" and "pop" are treated as completely different genres. A song can be a near-perfect match in every other way and still lose to a mediocre song that happens to share the exact genre string.
-- **No learning.** The system never adapts. It gives the same results every time for the same profile regardless of what the user actually plays, skips, or repeats.
-- **Ignored features.** Valence, danceability, acousticness, and tempo are stored in the CSV but never used in scoring.
-- **No diversity controls.** The top 5 can easily be dominated by songs from a single artist or genre if the catalog is imbalanced.
+**Retrieved Songs:** *(placeholder — top 5 songs scored for high energy/intense mood)*
 
-See [`model_card.md`](model_card.md) for the full limitations and bias analysis.
+**AI Recommendation:** *(placeholder — Gemini explanation emphasizing tempo, energy, and danceability)*
+
+---
+
+**Query:** `"Something nostalgic from the 90s with a happy vibe"`
+
+**Retrieved Songs:** *(placeholder — top 5 songs filtered for nostalgic/happy mood and 1990s decade)*
+
+**AI Recommendation:** *(placeholder — Gemini explanation noting decade, valence, and mood tags)*
+
+---
+
+## Design Decisions
+
+### Why RAG?
+
+A pure LLM approach would hallucinate song titles not in the catalog. A pure rule-based approach (the original system) returns results but can't explain them in natural language. RAG combines both: the retriever ensures all suggestions are real catalog entries, and the LLM turns a ranked list into a coherent, personalized recommendation. The system prompt explicitly instructs Gemini to only mention songs from the provided context, and a post-generation validation step flags any quoted titles not found in the retrieved set.
+
+### Why Gemini 2.0 Flash (free tier)?
+
+This is a course project. Gemini 2.0 Flash via Google AI Studio has no cost barrier for students — no billing setup, no credit card. The quality is more than sufficient for a 5-song recommendation task with a short context window. The architecture is model-agnostic: swapping in a different LLM requires only changing `src/ai_generator.py`.
+
+### Keyword matching vs. embeddings for retrieval
+
+The retriever uses keyword matching (parsing genre, mood, energy, decade, tags from the query) rather than semantic embeddings. This was a deliberate choice for explainability and simplicity — the scoring logic is the same weighted formula from the original project, so the RAG layer builds directly on prior work rather than replacing it. The trade-off is brittle parsing: a query phrased unusually may not extract the right preferences. Embedding-based retrieval would generalize better but would add a vector store dependency and obscure the scoring logic.
+
+### 18-song catalog limitation
+
+The catalog is intentionally small — it was built for the original classroom simulation. This means some queries return thin results (e.g., a rock fan gets at most one genre-matched song). The architecture would scale to a larger catalog without code changes; the CSV is the only data source.
+
+---
+
+## Testing Summary
+
+> This section will be completed in Step 4 (Reliability and Evaluation).
+
+Planned coverage:
+- Unit tests for query parsing (does `_parse_query` extract genre/mood/energy correctly?)
+- Unit tests for song scoring (does `score_song` return expected values for known inputs?)
+- Integration test for the full pipeline (does `recommend()` return a well-formed result dict?)
+- Guardrail test (does `_validate_response` correctly flag a hallucinated title?)
+- Fallback test (does the system return a ranked list when the API key is missing?)
 
 ---
 
 ## Reflection
 
-[**Full Model Card →**](model_card.md)
+> This section will be completed in Step 5 (Reflection and Ethics).
 
-The biggest learning moment in this project was realizing how much a single design decision — the genre weight being 2.0 instead of 1.0 — shapes every result the system produces. It feels like a small number, but it means genre is twice as powerful as mood in every scoring calculation. That's a value judgment baked into the math, and the system never tells the user it's there. Real recommendation engines have hundreds of weights like this, tuned through experimentation and sometimes reinforcing biases nobody intended.
+Topics to cover:
+- What worked well and what didn't in the RAG integration
+- Bias inherited from the original weighted scoring (genre dominance, binary matching)
+- What a production version of this system would need (larger catalog, embeddings, user feedback loop)
+- Ethical considerations: filter bubbles, transparency of AI-generated recommendations
 
-What surprised me most was how convincing the results felt even with such simple logic. When the High-Energy Pop profile returned "Sunrise City" at #1 with a score of 3.92, it genuinely seemed like a smart recommendation. But there was no understanding behind it — the system doesn't know what pop music sounds like. It just pattern-matched three labels and added up some numbers. That gap between "feels right" and "actually understands" is probably the most important thing I'll carry forward when thinking about real AI systems.
+---
 
+## Project Structure
 
+```
+applied-ai-systems-project/
+├── assets/
+│   ├── system_diagram.mmd     # Mermaid source for architecture diagram
+│   └── system_diagram.png     # Rendered architecture diagram
+├── data/
+│   └── songs.csv              # 18-song catalog, 13 attributes
+├── src/
+│   ├── recommender.py         # Original rule-based scoring engine (Modules 1–3)
+│   ├── rag_engine.py          # Query parser + song retriever + context formatter
+│   ├── ai_generator.py        # Gemini API integration, retries, guardrails, fallback
+│   ├── rag_pipeline.py        # Orchestrates retrieval + generation with timing
+│   ├── main.py                # CLI entry point (interactive / --demo / --classic)
+│   └── app.py                 # Streamlit web UI
+├── tests/
+│   └── test_recommender.py    # Unit tests
+├── .env.example               # API key template
+├── model_card.md              # Bias analysis and limitations
+├── pytest.ini                 # Test discovery config
+└── requirements.txt           # Python dependencies
+```
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| Language | Python 3.11+ |
+| AI Model | Google Gemini 2.0 Flash (`google-generativeai`) |
+| Web UI | Streamlit |
+| Data | pandas, CSV |
+| Formatting | tabulate |
+| Testing | pytest |
+| Config | python-dotenv |
+
+---
+
+## Related Documents
+
+- [Model Card](model_card.md) — bias analysis, limitations, and intended use
