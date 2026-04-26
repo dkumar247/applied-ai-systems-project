@@ -14,7 +14,7 @@ The result is a system that combines the transparency of content-based filtering
 
 ## Architecture Overview
 
-The system follows a classic RAG pattern: retrieve first, then generate. User input flows through a keyword-based query parser, a weighted song retriever (reusing the original scoring logic), a context formatter, and finally Gemini — which is constrained by a system prompt to only recommend songs that were actually retrieved. A dashed fallback path returns a plain ranked list if the API is unavailable.
+The system follows a classic RAG pattern: retrieve first, then generate. User input flows through a keyword-based query parser, a weighted song retriever (reusing the original scoring logic), a supplemental notes source for richer context matching, a context formatter, and finally Gemini — which is constrained by a system prompt to only recommend songs that were actually retrieved. A dashed fallback path returns a plain ranked list if the API is unavailable.
 
 ![System Architecture](assets/system_diagram.png)
 
@@ -100,31 +100,29 @@ pytest
 
 ## Sample Interactions
 
-> These will be filled with real outputs once tested against the live API. Placeholders are shown below.
-
 ---
 
 **Query:** `"I'm feeling chill and want something acoustic for studying"`
 
-**Retrieved Songs:** *(placeholder — top 5 songs scored for chill/acoustic/low-energy)*
+**Retrieved Songs:** `Library Rain`, `Spacewalk Thoughts`, `Midnight Coding`, `Coffee Shop Stories`, `Focus Flow`
 
-**AI Recommendation:** *(placeholder — Gemini explanation of why each retrieved song fits the study session vibe)*
+**AI Recommendation:** Gemini recommended `Coffee Shop Stories`, `Midnight Coding`, `Focus Flow`, and `Library Rain` as the best study-friendly picks. The response emphasized relaxed energy, cozy atmosphere, and focus-oriented tags. The post-generation validator also flagged the quoted word `"acoustic"` because it was not a literal catalog title or attribute, which is a good example of the current guardrail being slightly over-sensitive on descriptive music terms.
 
 ---
 
 **Query:** `"High energy workout music to get pumped up"`
 
-**Retrieved Songs:** *(placeholder — top 5 songs scored for high energy/intense mood)*
+**Retrieved Songs:** `Storm Runner`, `Gym Hero`, `Night Drive Loop`, `Sunrise City`, `Desert Frequency`
 
-**AI Recommendation:** *(placeholder — Gemini explanation emphasizing tempo, energy, and danceability)*
+**AI Recommendation:** Gemini recommended `Gym Hero`, `Storm Runner`, `Desert Frequency`, and `Sunrise City`. The explanation leaned heavily on the catalog's high-energy and mood tags like `pumped`, `energetic`, `motivating`, and `aggressive`, which made this one of the cleanest end-to-end examples in the project.
 
 ---
 
 **Query:** `"Something nostalgic from the 90s with a happy vibe"`
 
-**Retrieved Songs:** *(placeholder — top 5 songs filtered for nostalgic/happy mood and 1990s decade)*
+**Retrieved Songs:** `Blue Hollow Road`, `Coffee Shop Stories`, `Rainy Days & Neon Signs`, `Bayou Groove`, `Velvet Nights`
 
-**AI Recommendation:** *(placeholder — Gemini explanation noting decade, valence, and mood tags)*
+**AI Recommendation:** Gemini returned `Coffee Shop Stories`, `Blue Hollow Road`, and `Bayou Groove` as the strongest matches available in the catalog. Because the dataset only stores `release_decade` and has limited nostalgic/happy coverage, the answer also exposed a real system limitation: it could not cleanly satisfy the "90s" part of the request and the validator flagged the phrase `"happy/positive vibe"` as an unknown quoted term.
 
 ---
 
@@ -140,7 +138,7 @@ This is a course project. Gemini Flash via Google AI Studio has no cost barrier 
 
 ### Keyword matching vs. embeddings for retrieval
 
-The retriever uses keyword matching (parsing genre, mood, energy, decade, tags from the query) rather than semantic embeddings. This was a deliberate choice for explainability and simplicity — the scoring logic is the same weighted formula from the original project, so the RAG layer builds directly on prior work rather than replacing it. The trade-off is brittle parsing: a query phrased unusually may not extract the right preferences. Embedding-based retrieval would generalize better but would add a vector store dependency and obscure the scoring logic.
+The retriever uses keyword matching (parsing genre, mood, energy, decade, tags from the query) plus a second text source in `data/song_notes.csv` that stores natural-language song descriptions. This keeps the original scoring logic intact while giving the retriever a lightweight way to understand activity- and scenario-based queries like "late-night debugging" or "neon highway cruising." The trade-off is that this is still lexical matching rather than semantic retrieval. Embedding-based retrieval would generalize better, but would add a vector store dependency and make the scoring logic less transparent.
 
 ### 18-song catalog limitation
 
@@ -152,11 +150,11 @@ The catalog is intentionally small — it was built for the original classroom s
 
 The project has three pytest test files and a standalone evaluation harness, all runnable without a Gemini API key.
 
-### pytest results — 31 tests, 0 failures
+### pytest results — 33 tests, 0 failures
 
 ```
 platform darwin -- Python 3.14.2, pytest-9.0.3
-collected 31 items
+collected 33 items
 
 tests/test_ai_generator.py::test_missing_api_key_raises_environment_error PASSED
 tests/test_ai_generator.py::test_validate_response_passes_for_catalog_titles PASSED
@@ -176,6 +174,8 @@ tests/test_rag_engine.py::test_rock_query_returns_rock_as_top_result         PAS
 tests/test_rag_engine.py::test_empty_query_does_not_crash                    PASSED
 tests/test_rag_engine.py::test_gibberish_query_does_not_crash                PASSED
 tests/test_rag_engine.py::test_top_k_larger_than_catalog_returns_full_catalog PASSED
+tests/test_rag_engine.py::test_notes_source_recovers_late_night_debugging_query PASSED
+tests/test_rag_engine.py::test_notes_source_recovers_midnight_driving_query  PASSED
 tests/test_rag_engine.py::test_format_context_returns_non_empty_string       PASSED
 tests/test_rag_engine.py::test_format_context_contains_all_song_titles       PASSED
 tests/test_rag_engine.py::test_format_context_empty_list_returns_message     PASSED
@@ -190,21 +190,21 @@ tests/test_rag_pipeline.py::test_recommend_retrieved_songs_are_dicts_with_title 
 tests/test_recommender.py::test_recommend_returns_songs_sorted_by_score      PASSED
 tests/test_recommender.py::test_explain_recommendation_returns_non_empty_string PASSED
 
-31 passed, 1 warning in 5.54s
+33 passed, 1 warning in 1.27s
 ```
 
 ### What each test file covers
 
 | File | Tests | What it verifies |
 | --- | --- | --- |
-| `tests/test_rag_engine.py` | 13 | Retrieval results, ranking order, genre/mood relevance, edge cases (empty query, gibberish, top_k > catalog), `format_context` output |
+| `tests/test_rag_engine.py` | 15 | Retrieval results, ranking order, genre/mood relevance, edge cases (empty query, gibberish, top_k > catalog), note-source enhancement cases, `format_context` output |
 | `tests/test_ai_generator.py` | 8 | Missing API key error, guardrail validation (passing and failing cases), case-insensitive title matching, fallback response with full/empty catalog |
 | `tests/test_rag_pipeline.py` | 8 | Pipeline initialization, all 4 required output keys, query preservation, `top_k` parameter, timing fields in metadata |
 | `tests/test_recommender.py` | 2 | Original rule-based scorer (carried over from Modules 1–3) |
 
-### Evaluation harness — 8/8 test cases passed
+### Evaluation harness — reliability 8/8, enhancement 4/4
 
-`src/evaluation.py` runs 8 natural-language queries through the retrieval layer only (no API key needed) and checks four properties per query:
+`src/evaluation.py` runs 8 baseline reliability queries through the retrieval layer and checks four properties per query:
 
 | Query | Genre correct | Mood correct | Consistent |
 | --- | --- | --- | --- |
@@ -218,6 +218,21 @@ tests/test_recommender.py::test_explain_recommendation_returns_non_empty_string 
 | "blues groovy soulful laid-back music" | blues ✓ | groovy ✓ | ✓ |
 
 Run the harness yourself: `python -m src.evaluation`
+
+### Optional RAG enhancement — measurable improvement
+
+To strengthen retrieval beyond the original single CSV source, the project now includes `data/song_notes.csv`, a second retrieval source with natural-language descriptions for each song. The retriever uses this source as a supplemental score when a query is scenario-based rather than metadata-heavy.
+
+This measurably improves vague or narrative queries:
+
+| Query type | Baseline retriever | Enhanced retriever |
+| --- | --- | --- |
+| "late-night debugging at my desk" | expected song missing from top-3 | expected song recovered in top-3 |
+| "neon-lit highway cruising after midnight" | expected song missing from top-3 | expected song recovered in top-3 |
+| "front porch sunset and dusty roads" | expected song missing from top-3 | expected song recovered in top-3 |
+| "stargazing and floating in space" | expected song already present | expected song still present |
+
+Across 4 note-driven comparison queries, the baseline retriever hit 1/4 expected songs in the top-3, while the enhanced retriever hit 4/4. That gives the project a concrete, measurable RAG enhancement instead of just a structural claim.
 
 ---
 
@@ -242,6 +257,7 @@ applied-ai-systems-project/
 │   └── system_diagram.png     # Rendered architecture diagram
 ├── data/
 │   └── songs.csv              # 18-song catalog, 13 attributes
+│   └── song_notes.csv         # Supplemental natural-language retrieval notes
 ├── src/
 │   ├── recommender.py         # Original rule-based scoring engine (Modules 1–3)
 │   ├── rag_engine.py          # Query parser + song retriever + context formatter

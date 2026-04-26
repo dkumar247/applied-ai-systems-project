@@ -44,7 +44,7 @@
 
 ## 3. Knowledge Source (Data)
 
-VibeFinder 2.0 is **retrieval-based, not trained**. It has no model weights of its own. All recommendations are grounded in `data/songs.csv`.
+VibeFinder 2.0 is **retrieval-based, not trained**. It has no model weights of its own. All recommendations are grounded in `data/songs.csv`, with supplemental narrative retrieval hints stored in `data/song_notes.csv`.
 
 **Catalog:** 18 songs, 13 attributes per song.
 
@@ -70,6 +70,7 @@ VibeFinder 2.0 is **retrieval-based, not trained**. It has no model weights of i
 **Important caveats:**
 - The songs are fictional and their attributes were manually assigned, not measured from real audio.
 - The catalog was created for a classroom simulation, not as a representative sample of any musical tradition.
+- The supplemental notes file is also hand-written, so its coverage and phrasing reflect author choices rather than objective musical analysis.
 - Gemini 2.5 Flash has its own training data (a large pre-trained LLM) but is constrained by the system prompt to only discuss songs present in the retrieved catalog. Its broader world knowledge is intentionally suppressed.
 
 ---
@@ -91,6 +92,10 @@ The query parser matches genres and moods as exact strings. "Indie pop" and "pop
 ### Unused numerical features
 
 `valence`, `danceability`, `acousticness`, and `tempo_bpm` are stored in every row of `songs.csv` but are not used in the base retrieval scoring formula. Two songs with identical genre, mood, and energy values will receive identical scores even if one is bright and danceable and the other is slow and acoustic. This means the retrieval layer is less precise than the available data would allow.
+
+### Hand-authored note bias
+
+The RAG enhancement adds a second retrieval source, `song_notes.csv`, with natural-language descriptions like "late-night debugging" or "front-porch sunsets." This improves coverage for vague queries, but it introduces a new kind of bias: whichever scenarios are described explicitly become easier to retrieve. Songs with richer or more evocative note text may gain an advantage over songs whose notes are shorter or less specific.
 
 ### AI hallucination risk
 
@@ -118,22 +123,22 @@ Inherited from VibeFinder 1.0: a genre match awards +2.0 points while a mood mat
 
 ## 6. Evaluation Results
 
-### Test suite — 31 tests, 0 failures
+### Test suite — 33 tests, 0 failures
 
 Three pytest test files exercise the full system without a Gemini API key:
 
 | Test file | Tests | What is verified |
 | --- | --- | --- |
-| `tests/test_rag_engine.py` | 13 | Retrieval results, ranking order (genre-matched songs score first), genre/mood relevance, edge cases (empty query, gibberish, `top_k` > catalog size), `format_context` output |
+| `tests/test_rag_engine.py` | 15 | Retrieval results, ranking order (genre-matched songs score first), genre/mood relevance, edge cases (empty query, gibberish, `top_k` > catalog size), second-source retrieval improvement cases, `format_context` output |
 | `tests/test_ai_generator.py` | 8 | EnvironmentError on missing API key, guardrail validation (passes for real titles, flags hallucinated titles, case-insensitive), fallback response with full and empty catalog |
 | `tests/test_rag_pipeline.py` | 8 | Pipeline initialization, all 4 documented output keys, query preservation, `top_k` parameter, timing metadata fields, mocked AI output passes through correctly |
 | `tests/test_recommender.py` | 2 | Original rule-based scorer (Modules 1–3, unchanged) |
 
 Run: `pytest` (no API key required)
 
-### Evaluation harness — 8/8 test cases passed
+### Evaluation harness — reliability 8/8, enhancement 4/4
 
-`src/evaluation.py` tests the retrieval layer against 8 diverse queries. Each query is evaluated on four criteria: got results, genre relevance (expected genre in top-3), mood relevance (expected mood in top-3), and consistency (same results on repeat run).
+`src/evaluation.py` tests the retrieval layer against 8 diverse reliability queries and a second set of 4 enhancement-focused comparison queries. The reliability suite evaluates each query on four criteria: got results, genre relevance (expected genre in top-3), mood relevance (expected mood in top-3), and consistency (same results on repeat run).
 
 **Result: 8/8 test cases passed, 32/32 individual checks passed.**
 
@@ -156,6 +161,17 @@ Run: `pytest` (no API key required)
 - Results are perfectly deterministic: every query returns identical results on repeat runs (no randomness in the retrieval formula).
 
 Run the harness: `python -m src.evaluation`
+
+### RAG enhancement result
+
+The upgraded retriever uses a second source, `song_notes.csv`, to support scenario-based matching that the original keyword parser handled poorly. On 4 note-driven comparison queries, the baseline retriever using only structured metadata recovered the expected song in the top-3 just 1 time. The enhanced retriever recovered the expected song in the top-3 all 4 times.
+
+This is a measurable improvement for prompts like:
+- "need something for late-night debugging at my desk"
+- "play something for neon-lit highway cruising after midnight"
+- "give me a front porch sunset and dusty roads kind of song"
+
+The enhancement does not turn the project into full semantic search, but it does demonstrate a defensible RAG improvement beyond the original single-source retrieval setup.
 
 ---
 

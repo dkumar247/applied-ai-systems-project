@@ -16,6 +16,11 @@ def retriever():
     return SongRetriever(_CSV)
 
 
+@pytest.fixture(scope="module")
+def baseline_retriever():
+    return SongRetriever(_CSV, use_notes=False)
+
+
 # ── Basic retrieval ────────────────────────────────────────────────────────────
 
 def test_retrieve_returns_results(retriever):
@@ -82,6 +87,44 @@ def test_top_k_larger_than_catalog_returns_full_catalog(retriever):
     # Catalog has 18 songs; requesting 100 should safely return all 18.
     results = retriever.retrieve_relevant_songs("music", top_k=100)
     assert len(results) == 18
+
+
+def test_notes_source_recovers_late_night_debugging_query(retriever, baseline_retriever):
+    enhanced_titles = [
+        song["title"]
+        for song in retriever.retrieve_relevant_songs(
+            "need something for late-night debugging at my desk",
+            top_k=3,
+        )
+    ]
+    baseline_titles = [
+        song["title"]
+        for song in baseline_retriever.retrieve_relevant_songs(
+            "need something for late-night debugging at my desk",
+            top_k=3,
+        )
+    ]
+    assert "Midnight Coding" in enhanced_titles
+    assert "Midnight Coding" not in baseline_titles
+
+
+def test_notes_source_recovers_midnight_driving_query(retriever, baseline_retriever):
+    enhanced_titles = [
+        song["title"]
+        for song in retriever.retrieve_relevant_songs(
+            "play something for neon-lit highway cruising after midnight",
+            top_k=3,
+        )
+    ]
+    baseline_titles = [
+        song["title"]
+        for song in baseline_retriever.retrieve_relevant_songs(
+            "play something for neon-lit highway cruising after midnight",
+            top_k=3,
+        )
+    ]
+    assert "Night Drive Loop" in enhanced_titles
+    assert "Night Drive Loop" not in baseline_titles
 
 
 # ── format_context ─────────────────────────────────────────────────────────────

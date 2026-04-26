@@ -1,4 +1,5 @@
 import logging
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -34,6 +35,13 @@ _DECADE_HINTS: dict[str, int] = {
     "early 2000": 2000, "2000s": 2000,
     "early 2010": 2010, "2010s": 2010,
     "early 2020": 2020, "2020s": 2020, "recent": 2020, "new": 2020,
+}
+
+_DEFAULT_NOTES_CSV = Path(__file__).parent.parent / "data" / "song_notes.csv"
+_STOPWORDS = {
+    "a", "an", "and", "are", "at", "by", "for", "from", "i", "in", "into",
+    "is", "it", "late", "like", "me", "my", "of", "on", "or", "something",
+    "the", "to", "want", "with",
 }
 
 
@@ -76,6 +84,13 @@ def _parse_query(query: str, known_tags: set[str]) -> dict:
     return prefs
 
 
+def _tokenize(text: str) -> set[str]:
+    return {
+        token for token in re.findall(r"[a-z0-9]+", text.lower())
+        if len(token) > 2 and token not in _STOPWORDS
+    }
+
+
 # ── SongRetriever ─────────────────────────────────────────────────────────────
 
 class SongRetriever:
@@ -88,9 +103,16 @@ class SongRetriever:
     _INT_FIELDS   = {"id", "popularity", "release_decade"}
     _FLOAT_FIELDS = {"energy", "tempo_bpm", "valence", "danceability", "acousticness"}
 
-    def __init__(self, csv_path: str | Path) -> None:
+    def __init__(
+        self,
+        csv_path: str | Path,
+        notes_path: str | Path = _DEFAULT_NOTES_CSV,
+        use_notes: bool = True,
+    ) -> None:
         df = pd.read_csv(csv_path)
         self._songs: list[dict] = self._df_to_songs(df)
+        self._use_notes = use_notes
+        self._notes_path = Path(notes_path)
 
         # All unique mood-tag tokens across the catalog (used for query matching)
         self._known_tags: set[str] = set()
@@ -98,7 +120,25 @@ class SongRetriever:
             if row.get("mood_tags"):
                 self._known_tags.update(row["mood_tags"].split("|"))
 
-        logger.info("SongRetriever loaded %d songs from '%s'", len(self._songs), csv_path)
+        self._notes_by_id: dict[int, str] = {}
+        self._note_tokens_by_id: dict[int, set[str]] = {}
+        if self._use_notes and self._notes_path.exists():
+            notes_df = pd.read_csv(self._notes_path)
+            for row in notes_df.to_dict(orient="records"):
+                song_id = int(row["id"])
+                description = str(row["description"]).strip()
+                self._notes_by_id[song_id] = description
+                self._note_tokens_by_id[song_id] = _tokenize(description)
+        elif self._use_notes:
+            logger.warning("Notes source '%s' not found; continuing without note scoring", self._notes_path)
+
+        logger.info(
+            "SongRetriever loaded %d songs from '%s' (notes enabled: %s, note rows: %d)",
+            len(self._songs),
+            csv_path,
+            self._use_notes,
+            len(self._notes_by_id),
+        )
 
     # ── Public API ────────────────────────────────────────────────────────────
 
@@ -123,9 +163,11 @@ class SongRetriever:
             if optional_key in prefs:
                 scoring_prefs[optional_key] = prefs[optional_key]
 
+        query_tokens = _tokenize(user_query)
         scored: list[tuple[dict, float]] = []
         for song in self._songs:
             score, _ = score_song(scoring_prefs, song)
+            score += self._note_overlap_score(song["id"], query_tokens)
             scored.append((song, score))
 
         scored.sort(key=lambda x: x[1], reverse=True)
@@ -171,3 +213,20 @@ class SongRetriever:
                     row[field] = float(row[field])
             songs.append(row)
         return songs
+
+    def _note_overlap_score(self, song_id: int, query_tokens: set[str]) -> float:
+        """Score overlap between the query and the supplemental song notes source."""
+        if not self._use_notes or not query_tokens:
+            return 0.0
+
+        note_tokens = self._note_tokens_by_id.get(song_id)
+        if not note_tokens:
+            return 0.0
+
+        matches = query_tokens & note_tokens
+        if not matches:
+            return 0.0
+
+        # Small, capped bonus so note retrieval helps vague queries without
+        # overwhelming the original structured scoring.
+        return min(len(matches) * 0.45, 1.35)
