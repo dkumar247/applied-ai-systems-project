@@ -7,15 +7,16 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from src.model_config import API_KEY_ENV_VAR, MODEL_NAME, MODEL_PROVIDER
 from src.rag_pipeline import MusicRAGPipeline
 
 
 @pytest.fixture
 def pipeline(monkeypatch):
     """MusicRAGPipeline with a mocked Gemini client and real song catalog."""
-    monkeypatch.setenv("GEMINI_API_KEY", "fake-key-for-pipeline-tests")
+    monkeypatch.setenv(API_KEY_ENV_VAR, "fake-key-for-pipeline-tests")
     with patch("src.ai_generator.genai") as mock_genai:
-        mock_genai.GenerativeModel.return_value = MagicMock()
+        mock_genai.Client.return_value = MagicMock()
         yield MusicRAGPipeline()
 
 
@@ -69,8 +70,12 @@ def test_recommend_metadata_contains_timing_fields(pipeline):
     meta = result["metadata"]
     assert "retrieval_time_ms" in meta
     assert "generation_time_ms" in meta
+    assert "model_used" in meta
+    assert "model_provider" in meta
     assert meta["retrieval_time_ms"] >= 0
     assert meta["generation_time_ms"] >= 0
+    assert meta["model_used"] == MODEL_NAME
+    assert meta["model_provider"] == MODEL_PROVIDER
 
 
 def test_recommend_ai_recommendation_matches_mock_output(pipeline):

@@ -4,16 +4,16 @@ from pathlib import Path
 
 from src.rag_engine import SongRetriever
 from src.ai_generator import MusicAIAdvisor
+from src.model_config import MODEL_NAME, MODEL_PROVIDER
 
 logger = logging.getLogger(__name__)
 
 _DEFAULT_CSV = Path(__file__).parent.parent / "data" / "songs.csv"
-_MODEL_USED = "gemini-2.5-flash"
 
 
 class MusicRAGPipeline:
     """End-to-end RAG pipeline: retrieve relevant songs, then generate a
-    Claude-powered natural-language recommendation."""
+    model-grounded natural-language recommendation."""
 
     def __init__(self, csv_path: str | Path = _DEFAULT_CSV) -> None:
         logger.info("[Pipeline] Initializing retriever and advisor...")
@@ -27,7 +27,7 @@ class MusicRAGPipeline:
         Returns a dict with:
           query               — the original query
           retrieved_songs     — list of top_k song dicts from the retriever
-          ai_recommendation   — Claude's natural-language response
+          ai_recommendation   — model-generated natural-language response
           metadata            — timing, counts, and model info
         """
         logger.info("[Pipeline] Query: %r", user_query)
@@ -56,6 +56,7 @@ class MusicRAGPipeline:
                 "retrieval_time_ms": round(retrieval_ms, 1),
                 "generation_time_ms": round(generation_ms, 1),
                 "songs_retrieved_count": len(retrieved),
-                "model_used": _MODEL_USED,
+                "model_used": MODEL_NAME,
+                "model_provider": MODEL_PROVIDER,
             },
         }

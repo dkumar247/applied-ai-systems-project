@@ -6,7 +6,7 @@
 
 ## Project Summary
 
-This project extends the **Music Recommender Simulation** originally built in Modules 1–3 of AI110. The original version used a rule-based weighted scoring engine to match songs against user profiles. This upgraded version adds a full **Retrieval-Augmented Generation (RAG)** pipeline: natural-language queries are parsed into structured preferences, the best-matching songs are retrieved from a 18-song catalog, and Google Gemini 2.0 Flash generates a personalized explanation of why each recommendation fits.
+This project extends the **Music Recommender Simulation** originally built in Modules 1–3 of AI110. The original version used a rule-based weighted scoring engine to match songs against user profiles. This upgraded version adds a full **Retrieval-Augmented Generation (RAG)** pipeline: natural-language queries are parsed into structured preferences, the best-matching songs are retrieved from a 18-song catalog, and Google Gemini 2.5 Flash generates a personalized explanation of why each recommendation fits.
 
 The result is a system that combines the transparency of content-based filtering with the fluency of a large language model — and includes a Streamlit web UI, CLI demo mode, and guardrails to prevent hallucinated song titles.
 
@@ -23,7 +23,7 @@ The system follows a classic RAG pattern: retrieve first, then generate. User in
 | Query Parser | `src/rag_engine.py` | Extracts genre, mood, energy, decade, tags from free-text query |
 | Song Retriever | `src/rag_engine.py` | Scores all 18 songs using original recommender logic; returns top 5 |
 | Context Formatter | `src/rag_engine.py` | Formats retrieved songs into numbered LLM-ready text |
-| AI Generator | `src/ai_generator.py` | Calls Gemini 2.0 Flash; retries on rate limits; validates response |
+| AI Generator | `src/ai_generator.py` | Calls Gemini 2.5 Flash; retries on rate limits; validates response |
 | RAG Pipeline | `src/rag_pipeline.py` | Orchestrates retrieval + generation; records timing metadata |
 | CLI | `src/main.py` | Interactive, `--demo`, and `--classic` (no API key needed) modes |
 | Web UI | `src/app.py` | Streamlit app with example queries, retrieval details, and catalog sidebar |
@@ -134,9 +134,9 @@ pytest
 
 A pure LLM approach would hallucinate song titles not in the catalog. A pure rule-based approach (the original system) returns results but can't explain them in natural language. RAG combines both: the retriever ensures all suggestions are real catalog entries, and the LLM turns a ranked list into a coherent, personalized recommendation. The system prompt explicitly instructs Gemini to only mention songs from the provided context, and a post-generation validation step flags any quoted titles not found in the retrieved set.
 
-### Why Gemini 2.0 Flash (free tier)?
+### Why Gemini Flash (free tier)?
 
-This is a course project. Gemini 2.0 Flash via Google AI Studio has no cost barrier for students — no billing setup, no credit card. The quality is more than sufficient for a 5-song recommendation task with a short context window. The architecture is model-agnostic: swapping in a different LLM requires only changing `src/ai_generator.py`.
+This is a course project. Gemini Flash via Google AI Studio has no cost barrier for students — no billing setup, no credit card. The quality is more than sufficient for a 5-song recommendation task with a short context window. The architecture is model-agnostic: swapping in a different LLM requires only changing `src/ai_generator.py`.
 
 ### Keyword matching vs. embeddings for retrieval
 
@@ -223,13 +223,13 @@ Run the harness yourself: `python -m src.evaluation`
 
 ## Reflection
 
-> This section will be completed in Step 5 (Reflection and Ethics).
+The upgrade from the original rule-based recommender to a RAG pipeline made the system much easier to interact with. Users can now describe a feeling or activity in natural language instead of filling a structured profile, and the model can explain the recommendations in a way that feels more human. The retrieval layer still does the real grounding work, though. The best part of the project is that it keeps the transparency of the original scorer while making the experience feel more conversational.
 
-Topics to cover:
-- What worked well and what didn't in the RAG integration
-- Bias inherited from the original weighted scoring (genre dominance, binary matching)
-- What a production version of this system would need (larger catalog, embeddings, user feedback loop)
-- Ethical considerations: filter bubbles, transparency of AI-generated recommendations
+The testing work also made the system's limits much clearer. The retrieval layer is deterministic and stable, but it inherits the same biases as the original weighted formula. Genre has a stronger weight than mood, so the system tends to stay inside the user's stated genre even when another song may better match the actual vibe. The evaluation harness showed this especially clearly for underrepresented genres like rock and blues, where the single genre match appears first and the rest of the list is filled by energy-near songs from other genres.
+
+The main ethical issue is that the generated explanation can make the recommendations sound smarter and more personalized than the underlying retrieval really is. The model's wording is fluent, but the ranking still comes from a small hand-built catalog with brittle keyword matching. That means the system can reinforce narrow taste buckets, create a mild filter-bubble effect, and hide catalog imbalance behind polished language. Keeping the retrieved songs visible in the UI and documenting the scoring tradeoffs are important parts of making the system more honest.
+
+If this were extended beyond a classroom project, the next improvements would be a larger and more balanced catalog, embedding-based retrieval instead of exact keyword matching, and a real feedback loop from users. Those changes would make the system less brittle and reduce the gap between what the explanation sounds like and what the underlying data can truly support.
 
 ---
 
@@ -268,7 +268,7 @@ applied-ai-systems-project/
 | Layer | Technology |
 | --- | --- |
 | Language | Python 3.11+ |
-| AI Model | Google Gemini 2.0 Flash (`google-generativeai`) |
+| AI Model | Google Gemini 2.5 Flash (`google-genai`) |
 | Web UI | Streamlit |
 | Data | pandas, CSV |
 | Formatting | tabulate |

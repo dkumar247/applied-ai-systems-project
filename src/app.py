@@ -5,6 +5,8 @@ import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
 
+from src.model_config import API_KEY_ENV_VAR, MODEL_PROVIDER
+
 load_dotenv()
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -41,7 +43,7 @@ def load_pipeline():
 # ── API key check ─────────────────────────────────────────────────────────────
 
 def api_key_missing() -> bool:
-    return not os.getenv("GEMINI_API_KEY")
+    return not os.getenv(API_KEY_ENV_VAR)
 
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
@@ -59,16 +61,16 @@ with st.sidebar:
 st.title("AI Music Recommender")
 st.write(
     "Describe your mood, energy level, or what you're doing — "
-    "the system retrieves matching songs and asks Gemini to explain why they fit."
+    f"the system retrieves matching songs and asks {MODEL_PROVIDER} to explain why they fit."
 )
 
 # API key warning (non-crashing)
 if api_key_missing():
     st.warning(
-        "**GEMINI_API_KEY is not set.**\n\n"
+        f"**{API_KEY_ENV_VAR} is not set.**\n\n"
         "To use this app:\n"
         "1. Copy `.env.example` to `.env`\n"
-        "2. Add your Gemini API key: `GEMINI_API_KEY=AIza...`\n"
+        f"2. Add your API key: `{API_KEY_ENV_VAR}=...`\n"
         "3. Restart the app with `streamlit run src/app.py`",
         icon="⚠️",
     )

@@ -9,9 +9,9 @@
 
 **Name:** VibeFinder 2.0
 
-**What it is:** A Retrieval-Augmented Generation (RAG) music recommendation system. It combines a rule-based weighted scoring engine (VibeFinder 1.0, built in Modules 1–3) with Google Gemini 2.0 Flash to produce natural-language recommendations grounded in a fixed song catalog.
+**What it is:** A Retrieval-Augmented Generation (RAG) music recommendation system. It combines a rule-based weighted scoring engine (VibeFinder 1.0, built in Modules 1–3) with Google Gemini 2.5 Flash to produce natural-language recommendations grounded in a fixed song catalog.
 
-**AI model used:** Google Gemini 2.0 Flash, accessed via the `google-generativeai` Python SDK. Gemini is used exclusively for the generation step — it does not perform retrieval and cannot add songs to the results that were not already scored by the retrieval layer.
+**AI model used:** Google Gemini 2.5 Flash, accessed via the `google-genai` Python SDK. Gemini is used exclusively for the generation step — it does not perform retrieval and cannot add songs to the results that were not already scored by the retrieval layer.
 
 **How it works (brief):**
 1. The user submits a free-text query describing their mood, activity, or musical preferences.
@@ -20,7 +20,7 @@
 4. The 5 retrieved songs are formatted as context and sent to Gemini with a system prompt restricting recommendations to the provided catalog only.
 5. Gemini generates a personalized natural-language explanation. A post-generation validation step checks that all quoted song titles exist in the retrieved set.
 
-**What it is not:** A trained model. VibeFinder 2.0 does not learn from user feedback, listening history, or any form of training data. Gemini 2.0 Flash is a pre-trained model hosted by Google; this project calls it via API and does not fine-tune it.
+**What it is not:** A trained model. VibeFinder 2.0 does not learn from user feedback, listening history, or any form of training data. Gemini 2.5 Flash is a pre-trained model hosted by Google; this project calls it via API and does not fine-tune it.
 
 ---
 
@@ -70,7 +70,7 @@ VibeFinder 2.0 is **retrieval-based, not trained**. It has no model weights of i
 **Important caveats:**
 - The songs are fictional and their attributes were manually assigned, not measured from real audio.
 - The catalog was created for a classroom simulation, not as a representative sample of any musical tradition.
-- Gemini 2.0 Flash has its own training data (a large pre-trained LLM) but is constrained by the system prompt to only discuss songs present in the retrieved catalog. Its broader world knowledge is intentionally suppressed.
+- Gemini 2.5 Flash has its own training data (a large pre-trained LLM) but is constrained by the system prompt to only discuss songs present in the retrieved catalog. Its broader world knowledge is intentionally suppressed.
 
 ---
 
@@ -94,7 +94,7 @@ The query parser matches genres and moods as exact strings. "Indie pop" and "pop
 
 ### AI hallucination risk
 
-Gemini 2.0 Flash is a general-purpose LLM that has been trained on a large corpus of music knowledge. Without guardrails, it could reference real songs outside the catalog, invent song titles, or confuse artist names. This risk is mitigated (see Section 5) but not fully eliminated: the validation step only checks quoted strings, so a hallucinated title that appears unquoted in the response would pass without a warning.
+Gemini 2.5 Flash is a general-purpose LLM that has been trained on a large corpus of music knowledge. Without guardrails, it could reference real songs outside the catalog, invent song titles, or confuse artist names. This risk is mitigated (see Section 5) but not fully eliminated: the validation step only checks quoted strings, so a hallucinated title that appears unquoted in the response would pass without a warning.
 
 ### Genre dominance in scoring
 
@@ -161,15 +161,15 @@ Run the harness: `python -m src.evaluation`
 
 ## 7. AI Collaboration Disclosure
 
-This project was built with AI coding assistance (Claude Code, powered by Anthropic's Claude Sonnet 4.6) throughout the implementation process. The AI was used for: generating initial file scaffolds, writing and refactoring Python modules, debugging import errors, constructing the Mermaid architecture diagram, and rewriting documentation.
+This project was built with AI coding assistance throughout the implementation process. The user used prompt-driven help to scaffold the repo, document progress in `PROGRESS.md`, generate tests, and draft submission-facing documentation. AI assistance was used for code generation, refactoring, architecture diagram drafting, and documentation cleanup, but the final project still required human review to reconcile inconsistencies and verify behavior.
 
 **AI collaboration was valuable for:**
 
-> *(Placeholder — fill with a specific example from your Claude Code session once you review the session history. Describe one instance where Claude's suggestion was correct, saved time, or improved the design in a way you wouldn't have thought of independently. E.g., the deferred import pattern for --classic mode, the exponential backoff design, the st.cache_resource vs st.cache_data distinction, etc.)*
+One helpful AI suggestion was to separate the system into retrieval, generation, and orchestration modules instead of bolting LLM calls directly into the original recommender. That structure made the project easier to test because `rag_engine.py`, `ai_generator.py`, and `rag_pipeline.py` could each be validated independently. It also made the classic rule-based mode easier to preserve, which was useful for comparing the original and upgraded versions of the project.
 
 **AI collaboration produced a flawed or incorrect suggestion:**
 
-> *(Placeholder — fill with a specific example where Claude's output was wrong, needed correction, or required your intervention. E.g., a hallucinated function name, an import path that didn't exist, a suggested approach that conflicted with the existing architecture, or a commit that accidentally included a file it shouldn't have. Describe what you had to fix and why.)*
+One flawed outcome of the AI-assisted workflow was inconsistency across the repo when the project direction changed from a Claude-oriented setup to a Gemini-based implementation. Some generated documentation and progress notes kept older provider and model names after the code had moved on. Fixing that required human review to reconcile the docs with the real implementation, update stale labels, and make sure the final submission told one technically accurate story.
 
 **Takeaway:** AI assistance accelerated implementation significantly but required active review. Every generated code block was read, tested, and sometimes corrected before use. The AI functioned as a fast first-draft author, not an autonomous decision-maker — the design decisions, architectural choices, and bug investigations were human-led.
 
@@ -206,10 +206,10 @@ This project was built with AI coding assistance (Claude Code, powered by Anthro
 
 ## 10. Personal Reflection
 
-> This section will be completed in Step 5 (Reflection and Ethics).
+The biggest lesson from this project is that adding an LLM does not remove the limits of the system underneath it. VibeFinder 2.0 feels much more polished than the original rule-based recommender because the interface accepts natural language and the response sounds thoughtful, but the core ranking logic is still driven by a small hand-built catalog and simple weighted rules. That made the project a good reminder that better language does not automatically mean better reasoning or better data.
 
-**Topics to address:**
-- What changed between VibeFinder 1.0 and 2.0, and what that reveals about the limits of rule-based systems
-- Where the genre-dominance bias appears in real RAG outputs and whether the LLM layer masks or amplifies it
-- The trade-off between transparency (rule-based scoring) and fluency (LLM generation) — and whether users notice the difference
-- Ethical dimensions: filter bubbles created by keyword matching, the opacity of Gemini's generation step vs. the explainability of the retrieval step, and what "responsible AI" means for a music recommender
+The evaluation step made the genre-dominance bias impossible to ignore. In the original recommender, the higher genre weight was just a design choice. In the RAG version, that same bias becomes easier to miss because Gemini can write a smooth explanation that makes the top result sound intentional and personalized. In other words, the LLM layer can mask weaknesses in the retrieval layer unless the project exposes its intermediate steps and measures them directly.
+
+This project also clarified a trade-off between transparency and user experience. The rule-based system is simple to inspect and explain, but it feels rigid. The RAG version is more natural and engaging, but some of that fluency comes from a model whose internal reasoning is not visible in the same way. The most responsible version of this project is not the one with the fanciest output. It is the one that stays honest about where the recommendation came from, what the catalog leaves out, and what the guardrails still fail to catch.
+
+If I extended this further, I would focus less on making the writing sound better and more on improving the retrieval foundation. A larger balanced catalog, softer semantic matching, and explicit user feedback would improve recommendation quality more than adding extra prompt engineering alone. That is probably the most important engineering takeaway from the project: strong AI systems depend as much on careful data design and evaluation as they do on the model itself.

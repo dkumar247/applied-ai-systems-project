@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from src.ai_generator import MusicAIAdvisor
+from src.model_config import API_KEY_ENV_VAR
 
 _SAMPLE_SONGS = [
     {
@@ -41,20 +42,20 @@ _SAMPLE_SONGS = [
 @pytest.fixture
 def advisor(monkeypatch):
     """MusicAIAdvisor with a fake key and mocked Gemini client."""
-    monkeypatch.setenv("GEMINI_API_KEY", "fake-key-for-testing")
+    monkeypatch.setenv(API_KEY_ENV_VAR, "fake-key-for-testing")
     with patch("src.ai_generator.genai") as mock_genai:
-        mock_genai.GenerativeModel.return_value = MagicMock()
+        mock_genai.Client.return_value = MagicMock()
         yield MusicAIAdvisor()
 
 
 # ── Constructor ────────────────────────────────────────────────────────────────
 
 def test_missing_api_key_raises_environment_error(monkeypatch):
-    """EnvironmentError must be raised when GEMINI_API_KEY is not set."""
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    """EnvironmentError must be raised when the API key is not set."""
+    monkeypatch.delenv(API_KEY_ENV_VAR, raising=False)
     # Prevent load_dotenv from pulling in a key from a local .env file.
     with patch("src.ai_generator.load_dotenv"):
-        with pytest.raises(EnvironmentError, match="GEMINI_API_KEY"):
+        with pytest.raises(EnvironmentError, match=API_KEY_ENV_VAR):
             MusicAIAdvisor()
 
 
@@ -66,14 +67,14 @@ def test_validate_response_passes_for_catalog_titles(advisor):
         'I recommend "Midnight Coding" for late-night focus and '
         '"Library Rain" for a cozy study session.'
     )
-    result = advisor._validate_response(response, _SAMPLE_SONGS)
+    result = advisor._validate_response(response, _SAMPLE_SONGS, "study music")
     assert "Validation warning" not in result
 
 
 def test_validate_response_flags_hallucinated_title(advisor):
     """Validation warning is appended when a quoted title is not in the catalog."""
     response = 'You would love "Phantom Song" — it has a great vibe.'
-    result = advisor._validate_response(response, _SAMPLE_SONGS)
+    result = advisor._validate_response(response, _SAMPLE_SONGS, "study music")
     assert "Validation warning" in result
     assert "Phantom Song" in result
 
@@ -81,7 +82,7 @@ def test_validate_response_flags_hallucinated_title(advisor):
 def test_validate_response_flags_only_the_unknown_title(advisor):
     """When a response mixes known and unknown titles, only the unknown one is flagged."""
     response = '"Midnight Coding" is perfect. Also try "Ghost Track".'
-    result = advisor._validate_response(response, _SAMPLE_SONGS)
+    result = advisor._validate_response(response, _SAMPLE_SONGS, "study music")
     warning_section = result.split("Validation warning")[-1]
     assert "Ghost Track" in warning_section
     assert "Midnight Coding" not in warning_section
@@ -90,7 +91,7 @@ def test_validate_response_flags_only_the_unknown_title(advisor):
 def test_validate_response_case_insensitive(advisor):
     """Title comparison is case-insensitive; 'MIDNIGHT CODING' should not trigger a warning."""
     response = 'Try "MIDNIGHT CODING" for focus.'
-    result = advisor._validate_response(response, _SAMPLE_SONGS)
+    result = advisor._validate_response(response, _SAMPLE_SONGS, "focus music")
     assert "Validation warning" not in result
 
 

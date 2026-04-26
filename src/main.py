@@ -10,6 +10,7 @@ Usage:
 import argparse
 import logging
 
+from src.model_config import API_KEY_ENV_VAR, rag_label
 from tabulate import tabulate
 from src.recommender import SCORING_MODES, load_songs, recommend_songs
 
@@ -189,7 +190,7 @@ def interactive_mode() -> None:
     """Default mode: prompt the user and run the RAG pipeline once."""
     from src.rag_pipeline import MusicRAGPipeline
 
-    print("\n  Music Recommender  (RAG + Claude)")
+    print(f"\n  Music Recommender  ({rag_label()})")
     print("  Describe your mood, genre, energy level, or what you're doing.\n")
 
     query = input("  What are you looking for? -> ").strip()
@@ -222,7 +223,7 @@ def demo_mode() -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Music Recommender — RAG + Claude",
+        description=f"Music Recommender — {rag_label()}",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "  (no flags)   interactive RAG mode — enter your own query\n"
@@ -233,7 +234,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--classic",
         action="store_true",
-        help="run original rule-based demo (no Claude API needed)",
+        help=f"run original rule-based demo (no {API_KEY_ENV_VAR} needed)",
     )
     parser.add_argument(
         "--demo",

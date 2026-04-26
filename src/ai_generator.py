@@ -5,13 +5,12 @@ import time
 
 from google import genai
 from google.genai import types
-from google.genai.errors import APIError
 from dotenv import load_dotenv
+
+from src.model_config import API_KEY_ENV_VAR, MODEL_NAME, MODEL_PROVIDER
 
 logger = logging.getLogger(__name__)
 
-# Using the latest version discovered in models.list()
-_MODEL = "gemini-2.5-flash"
 _MAX_RETRIES = 3
 _RETRY_BASE_SECONDS = 2  # wait = 2 ** attempt
 
@@ -26,10 +25,10 @@ class MusicAIAdvisor:
 
     def __init__(self) -> None:
         load_dotenv()
-        api_key = os.getenv("GEMINI_API_KEY")
+        api_key = os.getenv(API_KEY_ENV_VAR)
         if not api_key:
             raise EnvironmentError(
-                "GEMINI_API_KEY is not set. "
+                f"{API_KEY_ENV_VAR} is not set. "
                 "Copy .env.example to .env and add your key."
             )
         
@@ -42,7 +41,11 @@ class MusicAIAdvisor:
             temperature=0.7,
         )
         
-        logger.info("MusicAIAdvisor initialized with model '%s' using google-genai SDK", _MODEL)
+        logger.info(
+            "MusicAIAdvisor initialized with %s model '%s'",
+            MODEL_PROVIDER,
+            MODEL_NAME,
+        )
 
     # ── Public API ─────────────────────────────────────────────────────────────
 
@@ -87,7 +90,7 @@ class MusicAIAdvisor:
             try:
                 # New SDK call format
                 response = self._client.models.generate_content(
-                    model=_MODEL,
+                    model=MODEL_NAME,
                     contents=user_message,
                     config=self._config
                 )
