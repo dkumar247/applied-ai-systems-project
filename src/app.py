@@ -52,7 +52,7 @@ with st.sidebar:
         "This system uses RAG — it retrieves relevant songs from the catalog, "
         "then uses AI to generate personalized recommendations."
     )
-    st.dataframe(load_catalog(), use_container_width=True, hide_index=True)
+    st.dataframe(load_catalog(), width="stretch", hide_index=True)
 
 # ── Main area ─────────────────────────────────────────────────────────────────
 
@@ -84,7 +84,7 @@ query = st.text_input(
 st.caption("Or try an example:")
 cols = st.columns(len(_EXAMPLE_QUERIES))
 for col, example in zip(cols, _EXAMPLE_QUERIES):
-    if col.button(example, use_container_width=True):
+    if col.button(example, width="stretch"):
         query = example
 
 # Run pipeline when there is a query
@@ -119,4 +119,4 @@ if query:
             }
             for s in result["retrieved_songs"]
         ]
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)

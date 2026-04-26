@@ -8,7 +8,7 @@ from src.ai_generator import MusicAIAdvisor
 logger = logging.getLogger(__name__)
 
 _DEFAULT_CSV = Path(__file__).parent.parent / "data" / "songs.csv"
-_MODEL_USED = "claude-sonnet-4-20250514"
+_MODEL_USED = "gemini-2.5-flash"
 
 
 class MusicRAGPipeline:
