@@ -236,6 +236,23 @@ Across 4 note-driven comparison queries, the baseline retriever hit 1/4 expected
 
 ---
 
+## Demo Walkthrough
+
+Loom video walkthrough: [https://www.loom.com/share/7c770c4c43474e97a5999af6f08f2256](https://www.loom.com/share/7c770c4c43474e97a5999af6f08f2256)
+
+Recommended demo queries:
+- `I'm feeling chill and want something acoustic for studying`
+- `High energy workout music to get pumped up`
+- `need something for late-night debugging at my desk`
+
+For the walkthrough, make sure to show:
+- one standard metadata-heavy query
+- one note-driven RAG enhancement query
+- the retrieved songs in the UI
+- at least one guardrail or limitation that appears in the output
+
+---
+
 ## Reflection
 
 The upgrade from the original rule-based recommender to a RAG pipeline made the system much easier to interact with. Users can now describe a feeling or activity in natural language instead of filling a structured profile, and the model can explain the recommendations in a way that feels more human. The retrieval layer still does the real grounding work, though. The best part of the project is that it keeps the transparency of the original scorer while making the experience feel more conversational.
@@ -257,7 +274,7 @@ applied-ai-systems-project/
 │   └── system_diagram.png     # Rendered architecture diagram
 ├── data/
 │   └── songs.csv              # 18-song catalog, 13 attributes
-│   └── song_notes.csv         # Supplemental natural-language retrieval notes
+│   ├── song_notes.csv         # Supplemental natural-language retrieval notes
 ├── src/
 │   ├── recommender.py         # Original rule-based scoring engine (Modules 1–3)
 │   ├── rag_engine.py          # Query parser + song retriever + context formatter
@@ -268,7 +285,7 @@ applied-ai-systems-project/
 │   └── evaluation.py          # Retrieval evaluation harness (no API key needed)
 ├── tests/
 │   ├── test_recommender.py    # Original rule-based scorer tests (Modules 1–3)
-│   ├── test_rag_engine.py     # Retrieval layer tests (13 tests)
+│   ├── test_rag_engine.py     # Retrieval layer tests (15 tests)
 │   ├── test_ai_generator.py   # Generation layer tests, Gemini mocked (8 tests)
 │   └── test_rag_pipeline.py   # Pipeline orchestrator tests, Gemini mocked (8 tests)
 ├── .env.example               # API key template
