@@ -117,3 +117,32 @@ def test_fallback_response_with_empty_catalog(advisor):
     result = advisor._fallback_response([])
     assert isinstance(result, str)
     assert len(result.strip()) > 0
+
+
+# ── generate_recommendation: empty / blocked responses ──────────────────────────
+
+def test_generate_recommendation_falls_back_on_none_response(advisor):
+    """A blocked response (Gemini returns text=None) must fall back, not crash."""
+    fake_response = MagicMock()
+    fake_response.text = None
+    advisor._client.models.generate_content.return_value = fake_response
+
+    result = advisor.generate_recommendation("study music", _SAMPLE_SONGS)
+
+    assert isinstance(result, str)
+    # Fallback lists every retrieved title.
+    for song in _SAMPLE_SONGS:
+        assert song["title"] in result
+
+
+def test_generate_recommendation_falls_back_on_empty_string(advisor):
+    """An empty-string response must also fall back to the ranked list."""
+    fake_response = MagicMock()
+    fake_response.text = ""
+    advisor._client.models.generate_content.return_value = fake_response
+
+    result = advisor.generate_recommendation("study music", _SAMPLE_SONGS)
+
+    assert isinstance(result, str)
+    assert len(result.strip()) > 0
+    assert "Midnight Coding" in result

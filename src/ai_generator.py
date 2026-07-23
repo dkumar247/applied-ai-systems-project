@@ -79,6 +79,15 @@ class MusicAIAdvisor:
         elapsed = time.time() - start
         logger.info("Gemini responded in %.2fs", elapsed)
 
+        # A blocked or empty candidate makes the SDK return None/"" without raising;
+        # treat it as a failure so the fallback engages instead of crashing downstream.
+        if not response_text:
+            logger.error(
+                "Gemini returned an empty/blocked response after %.2fs — using fallback",
+                elapsed,
+            )
+            return self._fallback_response(retrieved_songs)
+
         return self._validate_response(response_text, retrieved_songs, user_query)
 
     # ── Internal helpers ───────────────────────────────────────────────────────
