@@ -22,7 +22,7 @@ The system follows a classic RAG pattern: retrieve first, then generate. User in
 | --- | --- | --- |
 | Query Parser | `src/rag_engine.py` | Extracts genre, mood, energy, decade, tags from free-text query |
 | Song Retriever | `src/rag_engine.py` | Scores all 18 songs using original recommender logic; returns top 5 |
-| Context Formatter | `src/rag_engine.py` | Formats retrieved songs into numbered LLM-ready text |
+| Context Formatter | `src/ai_generator.py` | `_format_catalog` builds the numbered catalog block sent to Gemini (a `format_context` helper also exists in `rag_engine.py`, used by the CLI/tests) |
 | AI Generator | `src/ai_generator.py` | Calls Gemini 2.5 Flash; retries on rate limits; validates response |
 | RAG Pipeline | `src/rag_pipeline.py` | Orchestrates retrieval + generation; records timing metadata |
 | CLI | `src/main.py` | Interactive, `--demo`, and `--classic` (no API key needed) modes |
@@ -273,8 +273,8 @@ applied-ai-systems-project/
 │   ├── system_diagram.mmd     # Mermaid source for architecture diagram
 │   └── system_diagram.png     # Rendered architecture diagram
 ├── data/
-│   └── songs.csv              # 18-song catalog, 13 attributes
-│   ├── song_notes.csv         # Supplemental natural-language retrieval notes
+│   ├── songs.csv              # 18-song catalog, 13 attributes
+│   └── song_notes.csv         # Supplemental natural-language retrieval notes
 ├── src/
 │   ├── recommender.py         # Original rule-based scoring engine (Modules 1–3)
 │   ├── rag_engine.py          # Query parser + song retriever + context formatter
@@ -289,6 +289,7 @@ applied-ai-systems-project/
 │   ├── test_ai_generator.py   # Generation layer tests, Gemini mocked (8 tests)
 │   └── test_rag_pipeline.py   # Pipeline orchestrator tests, Gemini mocked (8 tests)
 ├── .env.example               # API key template
+├── CLAUDE.md                  # Context for developers and AI agents
 ├── model_card.md              # Bias analysis and limitations
 ├── pytest.ini                 # Test discovery config
 └── requirements.txt           # Python dependencies
@@ -300,7 +301,7 @@ applied-ai-systems-project/
 
 | Layer | Technology |
 | --- | --- |
-| Language | Python 3.11+ |
+| Language | Python 3.11+ (tested on 3.14) |
 | AI Model | Google Gemini 2.5 Flash (`google-genai`) |
 | Web UI | Streamlit |
 | Data | pandas, CSV |

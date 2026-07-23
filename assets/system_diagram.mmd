@@ -14,7 +14,7 @@ flowchart TD
 
     RETRIEVER["📊 Song Retriever\nrag_engine.py\nScores all 18 songs\nvia recommender.py logic\nReturns top 5"]
 
-    FORMATTER["📝 Context Formatter\nrag_engine.py\nFormats retrieved songs\ninto LLM-ready text"]
+    FORMATTER["📝 Context Formatter\nai_generator.py\nFormats retrieved songs\ninto LLM-ready text"]
 
     %% ── AI components ────────────────────────────────────────────
     AI["🤖 AI Generator\nai_generator.py\nGemini 2.5 Flash\nGenerates personalized\nrecommendations"]
