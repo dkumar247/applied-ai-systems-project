@@ -28,7 +28,7 @@ python -m src.main --demo       # 3 example RAG queries (needs API key)
 python -m src.main --classic    # original rule-based demo (NO API key)
 
 # Verify
-pytest                          # 33 tests, no API key needed (Gemini is mocked)
+pytest                          # 35 tests, no API key needed (Gemini is mocked)
 python -m src.evaluation        # retrieval eval harness, no API key needed
 ```
 
@@ -65,9 +65,9 @@ natural-language descriptions used for a capped token-overlap retrieval bonus).
   actually sent to Gemini is built by `_format_catalog` in `src/ai_generator.py`.
   `format_context` is currently exercised only by its tests — don't assume editing it
   changes the LLM prompt.
-- **Empty/blocked Gemini responses are not yet guarded.** `_call_with_retry` can return
-  `None` (e.g. safety block), which currently reaches `_validate_response` and raises
-  instead of using the fallback. Guard this if you touch `generate_recommendation`.
+- **Empty/blocked Gemini responses fall back gracefully.** `_call_with_retry` can return
+  `None`/`""` (e.g. safety block); `generate_recommendation` guards for this and returns
+  the ranked-list fallback rather than passing it to `_validate_response`.
 - **Tests mock `genai` at construction time**; never make real API calls in tests.
 - **`.env`, `PROGRESS.md`, and `about` are git-ignored** (internal tracking). A fresh
   clone won't include them, so keep clone-facing docs (this file, `README.md`,

@@ -148,13 +148,13 @@ The catalog is intentionally small — it was built for the original classroom s
 
 ## Testing Summary
 
-The project has three pytest test files and a standalone evaluation harness, all runnable without a Gemini API key.
+The project has four pytest test files and a standalone evaluation harness, all runnable without a Gemini API key.
 
-### pytest results — 33 tests, 0 failures
+### pytest results — 35 tests, 0 failures
 
 ```
-platform darwin -- Python 3.14.2, pytest-9.0.3
-collected 33 items
+platform darwin -- Python 3.14.4, pytest-9.0.3
+collected 35 items
 
 tests/test_ai_generator.py::test_missing_api_key_raises_environment_error PASSED
 tests/test_ai_generator.py::test_validate_response_passes_for_catalog_titles PASSED
@@ -164,6 +164,8 @@ tests/test_ai_generator.py::test_validate_response_case_insensitive          PAS
 tests/test_ai_generator.py::test_fallback_response_contains_all_titles       PASSED
 tests/test_ai_generator.py::test_fallback_response_is_non_empty_string       PASSED
 tests/test_ai_generator.py::test_fallback_response_with_empty_catalog        PASSED
+tests/test_ai_generator.py::test_generate_recommendation_falls_back_on_none_response PASSED
+tests/test_ai_generator.py::test_generate_recommendation_falls_back_on_empty_string PASSED
 tests/test_rag_engine.py::test_retrieve_returns_results                      PASSED
 tests/test_rag_engine.py::test_retrieve_respects_top_k_of_three              PASSED
 tests/test_rag_engine.py::test_retrieve_respects_top_k_of_one                PASSED
@@ -190,7 +192,7 @@ tests/test_rag_pipeline.py::test_recommend_retrieved_songs_are_dicts_with_title 
 tests/test_recommender.py::test_recommend_returns_songs_sorted_by_score      PASSED
 tests/test_recommender.py::test_explain_recommendation_returns_non_empty_string PASSED
 
-33 passed, 1 warning in 1.27s
+35 passed, 1 warning in 1.17s
 ```
 
 ### What each test file covers
@@ -198,7 +200,7 @@ tests/test_recommender.py::test_explain_recommendation_returns_non_empty_string 
 | File | Tests | What it verifies |
 | --- | --- | --- |
 | `tests/test_rag_engine.py` | 15 | Retrieval results, ranking order, genre/mood relevance, edge cases (empty query, gibberish, top_k > catalog), note-source enhancement cases, `format_context` output |
-| `tests/test_ai_generator.py` | 8 | Missing API key error, guardrail validation (passing and failing cases), case-insensitive title matching, fallback response with full/empty catalog |
+| `tests/test_ai_generator.py` | 10 | Missing API key error, guardrail validation (passing and failing cases), case-insensitive title matching, fallback response with full/empty catalog, and fallback on empty/blocked model responses |
 | `tests/test_rag_pipeline.py` | 8 | Pipeline initialization, all 4 required output keys, query preservation, `top_k` parameter, timing fields in metadata |
 | `tests/test_recommender.py` | 2 | Original rule-based scorer (carried over from Modules 1–3) |
 

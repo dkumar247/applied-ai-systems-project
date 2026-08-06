@@ -123,14 +123,14 @@ Inherited from VibeFinder 1.0: a genre match awards +2.0 points while a mood mat
 
 ## 6. Evaluation Results
 
-### Test suite — 33 tests, 0 failures
+### Test suite — 35 tests, 0 failures
 
-Three pytest test files exercise the full system without a Gemini API key:
+Four pytest test files exercise the full system without a Gemini API key:
 
 | Test file | Tests | What is verified |
 | --- | --- | --- |
 | `tests/test_rag_engine.py` | 15 | Retrieval results, ranking order (genre-matched songs score first), genre/mood relevance, edge cases (empty query, gibberish, `top_k` > catalog size), second-source retrieval improvement cases, `format_context` output |
-| `tests/test_ai_generator.py` | 8 | EnvironmentError on missing API key, guardrail validation (passes for real titles, flags hallucinated titles, case-insensitive), fallback response with full and empty catalog |
+| `tests/test_ai_generator.py` | 10 | EnvironmentError on missing API key, guardrail validation (passes for real titles, flags hallucinated titles, case-insensitive), fallback response with full and empty catalog, and fallback on empty/blocked model responses |
 | `tests/test_rag_pipeline.py` | 8 | Pipeline initialization, all 4 documented output keys, query preservation, `top_k` parameter, timing metadata fields, mocked AI output passes through correctly |
 | `tests/test_recommender.py` | 2 | Original rule-based scorer (Modules 1–3, unchanged) |
 
